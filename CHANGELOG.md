@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.13.19] — 2026-12-08 — memory index lines exempt from keep-every-trigger
+
+### Changed — the 🧠 knowledge block's trim rule no longer covers memory index lines (user, 2026-12-08)
+- `hooks/nudge.sh`: "trigger vocabulary survives trims" now scopes to body/doc trims and names the
+  exception: MEMORY.md index lines are hooks for the situation of need — rephrase freely, literal
+  triggers live in the memory's description/body. The old blanket wording kept index lines as
+  dense trigger lists and the index pinned at its 25,000 B cap.
+- `tests/test_memory_primers_20261125.sh` pins the exception ("situation of need"); RED before the
+  hook edit, GREEN after.
+
 ## [0.13.18] — 2026-11-25
 
 ### Added — 🧠 knowledge block in the SessionStart nudge (run-5 §C migration, plan 2026-11-25-memory-plugin-primer Task 2)

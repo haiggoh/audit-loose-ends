@@ -59,7 +59,7 @@ fi
 NUDGE="${NUDGE}
 🧠 knowledge (migrated from the memory index, 2026-11-25):
 - Doc trims to a budget are deletion reviews: red/green diff, map every removed paragraph to its new home, independent different-family review BEFORE shipping.
-- Trigger vocabulary (error strings, flags, commands) survives trims — word-diff the whole doc; a budget yields to correctness.
+- Trigger vocabulary (error strings, flags, commands) survives body/doc trims — word-diff the whole doc; a budget yields to correctness. Exception (user): MEMORY.md index lines are hooks for the situation of need — rephrase freely; literal triggers live in the memory's description/body.
 - Dumping a config/credential file: key NAMES for everything, VALUES only on an explicit safe allowlist — a denylist regex leaks (pass$ missed password).
 - On a leak: say so at once in the next reply, name the credential, recommend rotation.
 - Verify by OUTCOME, never 'no error': WORKS/PARTIAL/BROKEN/INCONCLUSIVE, before→after snapshot, independent read.

@@ -23,6 +23,8 @@ case "$CTX" in *"allowlist"*) check 0 "redact: allowlist for values";; *) check 
 case "$CTX" in *"denylist"*) check 0 "redact: denylist regex leaks";; *) check 1 "redact: denylist regex leaks";; esac
 case "$CTX" in *"planted positive"*) check 0 "functional-verification: planted positive";; *) check 1 "functional-verification: planted positive";; esac
 case "$CTX" in *"WORKS/PARTIAL/BROKEN"*) check 0 "functional-verification: verdict classes";; *) check 1 "functional-verification: verdict classes";; esac
+# 0.13.19: memory INDEX lines are exempt from keep-every-trigger (user 2026-12-08)
+case "$CTX" in *"situation of need"*) check 0 "doc-trim: index-line exception";; *) check 1 "doc-trim: index-line exception";; esac
 
 # both lanes must carry the tokens: gateway base URL, then explicit localhost proxy URL
 OUT_GW="$(ANTHROPIC_BASE_URL=https://api.anthropic.com bash "$NUDGE")"
