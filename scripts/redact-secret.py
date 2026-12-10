@@ -557,6 +557,10 @@ def main(argv: list[str]) -> int:
                     help="FAIL when a named path is missing or is a directory, instead of "
                          "skipping it. Use it when the path list came from something that can "
                          "word-split (git status, git diff): a skip is silent, a count is not.")
+    ap.add_argument("--fail-on-hit", action="store_true",
+                    help="with --scan-only: exit 1 when anything would be redacted, so the check "
+                         "can gate an && chain (scan && add && commit) instead of being piped "
+                         "into tail or joined with ; (obs 0215)")
     args = ap.parse_args(argv)
 
     if args.self_test:
@@ -626,6 +630,8 @@ def main(argv: list[str]) -> int:
              if len(args.files) - examined else ""))
     if missing:
         return 1
+    if args.fail_on_hit and total:
+        return 1   # obs 0215: a scan that finds hits must be able to stop the chain
     return 1 if failures else 0
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0] — 2026-12-10 — obs 0102/0165/0183/0214/0215/0235: lessons classifier hardening + unread-background digest + fork map + --fail-on-hit
+
+### Changed — six wave-6 observations in audit-scan.py / redact-secret.py
+
+- obs 0102: `queuedCommand` queue-operation records are never corrections; queue-operation prompts are bucketed as `queued-prompt` in the --lessons summary, not counted as corrections.
+- obs 0165: shell exec-permission denials (`(eval):N: permission denied`, `bash: …: Permission denied`, exit 126) are excluded from guard-block; pinned by a new `silent--` negative scenario in the self-test corpus.
+- obs 0235: the correction predicate now fires on question/suggestion shapes too (surprise-at-a-choice, "couldn't you instead", "by X I mean Y", "also note that", "we can't rely on") — 5 new corpus MUST lines + a neutral-question MUSTNOT.
+- obs 0214: the digest (and --json) gains UNREAD BACKGROUND RESULTS — run_in_background calls whose output file / task id no later Read/Bash touches.
+- obs 0183: the digest gains FORKS — sibling transcripts sharing ≥3 message uuids, with each side's unique-tail record count, so audit acts only on the named copy's unique tail.
+- obs 0215: `redact-secret.py --scan-only --fail-on-hit` exits 1 on hits, so the scan can gate an `&&` chain; SKILL.md step 7 uses it (never `| tail` / `;` after a scan). Body kept at 1500/1500 words.
+- Tests: 5 new in tests/test_audit_scan.py + corpus/scenario additions. Mutants RED-checked (exec-exclusion, queuedCommand skip, fork threshold, fail-on-hit). Gate: test_audit_scan.py + all test_*.sh + portable pytest — all pass; --self-test 39 fired / 6 classes.
+
 ## [0.13.21] — 2026-12-10 — closing report: deferred steps stay Open, named owners; skill back in budget
 
 ### Changed — closing report refined after the user's review of I1–I4 (2026-12-10; spec R9–R11)

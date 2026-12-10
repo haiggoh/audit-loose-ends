@@ -61,3 +61,11 @@ MUST self-correction :: our earlier result was a false positive, re-extract with
 MUST self-correction :: it looks wrong — the check could not have failed, the port was already true before launch
 MUSTNOT :: see the root cause analysis section of the README for background
 MUSTNOT :: the nightly build re-extracts the table from the warehouse
+# obs 0235: question/suggestion-shaped corrections must fire (a correction is defined by what
+# it changes, not by its grammar); a neutral question must stay silent.
+MUST correction :: I'm surprised you chose gpt-oss for qc
+MUST correction :: couldn't you instead set the timer up to catch and wake you on real errors?
+MUST correction :: by nvidia models I mean nvidia api not nemotron models
+MUST correction :: also note that deepseek is no longer available on nvidia api
+MUST correction :: we can't rely on memory alone — other users shouldn't have to re-derive
+MUSTNOT :: how long did the last release take?

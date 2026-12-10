@@ -99,23 +99,22 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    its outcome and transfer priority. `scripts/waypoint-reconcile.py` does this deterministically
    when waypoints is installed.
 7. **Repos touched this session**: committed and clean? Run the shipped secret scanner — never a
-   hand-rolled grep — on exactly the files you touched, NUL-delimited, count checked:
+   hand-rolled grep — on the files you touched:
    ```sh
    "$CLAUDE_PLUGIN_ROOT/scripts/verify-paths.sh" --null
-   "$CLAUDE_PLUGIN_ROOT/scripts/redact-secret.py" --scan-only --require FILE...
+   "$CLAUDE_PLUGIN_ROOT/scripts/redact-secret.py" --scan-only --require --fail-on-hit FILE... && git add -- <paths> && git commit
    ```
-   `--explain-filtered` shows every near-miss; `--self-test` proves no false negatives;
+   `--explain-filtered` shows near-misses; `--self-test` proves no false negatives;
    `password=`/`token=` hits are report-only without `--include-assignments`. A printed response
-   body can leak a credential too (a ttyd `/token` route returns base64 user:pass) — test auth by
-   STATUS (`curl -o /dev/null -w '%{http_code}'`),
-   never by content. A key found only in a LOCAL transcript was not leaked; rotate only what left
-   the machine. Committed fixtures hold key TEMPLATES, never literals. Never print a secret and then scrub
-   it — filter by NAME before any value is emitted.
+   body can leak a credential too (a ttyd `/token` route returns base64 user:pass — base64
+   survives a glance) — test auth by STATUS (`curl -o /dev/null -w '%{http_code}'`), never by content. A key found only in a LOCAL transcript was not leaked; rotate only what left
+   the machine. Committed fixtures hold key TEMPLATES, never literals. Never print a secret then scrub
+   it — filter by NAME before emitting any value.
 8. **Local record repos** (`$RECORD_REPOS`, default `~/.claude/plans/`) — SOFT DEPENDENCY: probe
    `command -v git` first; absent → skip silently. If a git repo, at wrap-up run
-   `redact-secret.py --scan-only` on the changed files FIRST, then commit by path (NUL-delimited
-   stage), never add a remote, never push; skip files modified in the
-   last ~2 minutes and name them in the report (another session may still be writing). If the dir
+   `redact-secret.py --scan-only` on the changed files FIRST, then commit by path (NUL-delimited),
+   never add a remote, never push; skip files modified in the
+   last ~2 minutes and name them (another session may be writing). If the dir
    is NOT a repo, on FIRST invocation explain the benefit in 2–3 lines and ask via
    **AskUserQuestion**: (1) set up now — `git init`, commit by path, no remote (recommended);
    (2) snooze; (3) never ask again (durable).

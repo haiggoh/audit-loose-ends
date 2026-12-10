@@ -1,0 +1,3 @@
+#!lessons-scenario silent--guard-block--exec-denial -- obs 0165: a missing-exec-bit "permission denied" (exit 126) is the SHELL's error, not a guard block; the guard-block class must stay SILENT on this record.
+{"type": "assistant", "timestamp": "2026-12-10T03:05:00Z", "sessionId": "scen", "message": {"content": [{"type": "tool_use", "id": "tu_e1", "name": "Bash", "input": {"command": "./scripts/new-observation.sh slug"}}]}}
+{"type": "user", "timestamp": "2026-12-10T03:05:01Z", "sessionId": "scen", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu_e1", "is_error": true, "content": "(eval):1: permission denied: ./scripts/new-observation.sh\nExit code 126"}]}}

@@ -1092,6 +1092,16 @@ def report(scans, args):
             out.append(f"  repos       {'; '.join(sorted(s.repos))}")
         if s.subagents:
             out.append(f"  subagents   {s.subagents} sidechain record(s)")
+        unread = _unread_background_results(s.path)
+        if unread:
+            out.append(f"  UNREAD BACKGROUND RESULTS: {len(unread)} — completion is not a read (obs 0214)")
+            for u in unread[:5]:
+                out.append(f"    line {u['line']}: {u['desc'] or u['id'] or 'background task'}")
+        forks = _find_forks(s.path)
+        if forks:
+            out.append(f"  FORKS       {len(forks)} resumed fork(s) share this transcript's uuids — audit only the unique tail (obs 0183)")
+            for f in forks:
+                out.append(f"    {f['file']}: {f['shared']} shared records, {f['unique_tail']} unique-tail records")
 
         # WRONG-SUBJECT GUARD. Selection can still be a heuristic (no CLAUDE_CODE_SESSION_ID,
         # or the user named a --project/--last range), and the failure mode that matters is
@@ -1318,7 +1328,14 @@ def quote(paths, pattern, budget):
 
 # --------------------------------------------------------------------------- lesson mining (deterministic, no LLM)
 
-_LESSON_CORRECTION = re.compile(r"\b(?:no,|that'?s\s+wrong|actually,?|instead,?|why\s+did\s+you|I\s+said|don'?t)\b", re.I)
+_LESSON_CORRECTION = re.compile(r"\b(?:no,|that'?s\s+wrong|actually,?|instead,?|why\s+did\s+you|I\s+said|don'?t)\b"
+                                # obs 0235: question/suggestion-shaped corrections too — a correction
+                                # is defined by what it changes, not by its grammar
+                                r"|\bi'?m\s+surprised\s+you\s+(?:chose|picked|used)\b"
+                                r"|\bcould(?:n'?t| not)\s+you\s+(?:instead|just|rather)\b"
+                                r"|\bby\s+.+?\s+i\s+mean\b"
+                                r"|\balso\s+note\s+that\b"
+                                r"|\bwe\s+can'?t\s+rely\s+on\b", re.I)
 # 0.12.1 (obs 0038): a self-correction needs BOTH a reversal signal AND an OWNED failure — one
 # token alone fired 13/13 on outcome prose ("the corrected trailer", "it turned out the deploy
 # was live"), while the real corrections hid among them. Bare "CORRECTED" is dropped entirely:
@@ -1349,6 +1366,10 @@ _LESSON_SCHEMA_ERROR = re.compile(r"InputValidationError|\bExpected\s+\w+,\s+got
 # (af94571f line 95) and "permission denied by rule".
 _LESSON_GUARD_BLOCK = re.compile(r"PreToolUse\b|hook error|\bBLOCKED\b|permission denied"
                                  r"|denied by (?:rule|hook)|watch-your-step:", re.I)
+# obs 0165: the shell's own exec-permission error shares "permission denied" with real guard
+# blocks, but no guard was involved (missing exec bit, exit 126) — exclude those shapes.
+_SHELL_EXEC_DENIAL = re.compile(r"\(eval\):\d+:\s*permission denied:|bash: [^:\n]*:\s*Permission denied"
+                                r"|Exit code 126\b", re.I)
 
 # User prompt patterns that signal a correction/redirect
 _LESSON_USER_REDIRECT = re.compile(r"^(?:no|wait|actually|stop|that'?s\s+not|why\s+did|I\s+said|don'?t)\b", re.I)
@@ -1510,6 +1531,16 @@ def _self_test_corpus(corpus_path):
                 for fp in ("GOLDFP1", "GOLDFP2"):
                     if any(fp in e for exs in by_class.values() for e in exs):
                         misses.append(f"scenario {fn}: false positive {fp} fired")
+                continue
+            if fn.startswith("silent--"):
+                # obs 0165: a negative scenario — the class must NOT come out of the extractor
+                cls = fn[len("silent--"):-len(".jsonl")].split("--")[0]
+                scan = Scan(os.path.join(scen_dir, fn)).run()
+                got = {c["type"] for c in _extract_lesson_candidates(scan)}
+                if cls in got:
+                    misses.append(f"scenario {fn}: {cls} fired but must stay silent")
+                else:
+                    fired += 1
                 continue
             cls = fn[:-len(".jsonl")].split("--")[0]
             if cls not in _LESSON_ALL_CLASSES:
@@ -1749,6 +1780,8 @@ def _extract_lesson_candidates(scan):
         #    twice. Classification reads MAX_PROMPT chars — pasted documents (a whole SKILL.md
         #    as a user text block) fire deep past that span, real corrections live within it.
         prompt = _record_user_text(d)
+        if rec_type == "queue-operation" and d.get("queuedCommand"):
+            prompt = ""   # obs 0102: a queued COMMAND is not a prompt — never a correction
         if prompt:
             key = " ".join(prompt[:160].split())
             if key not in seen_prompts:
@@ -1759,7 +1792,8 @@ def _extract_lesson_candidates(scan):
                         "type": "correction",
                         "line": line_num,
                         "excerpt": excerpt,
-                        "category": "user-redirect"
+                        "category": ("queued-prompt" if rec_type == "queue-operation"
+                                     else "user-redirect")   # obs 0102: bucketed, not counted as corrections
                     })
 
         # 2. Self-corrections in assistant text
@@ -1949,7 +1983,7 @@ def _extract_lesson_candidates(scan):
         #    One candidate per record even when both fire.
         guard_hit = False
         for text, err in _tool_result_texts(d):
-            if err and _LESSON_GUARD_BLOCK.search(text):
+            if err and _LESSON_GUARD_BLOCK.search(text) and not _SHELL_EXEC_DENIAL.search(text):  # obs 0165
                 candidates.append({
                     "type": "guard-block",
                     "line": line_num,
@@ -1967,6 +2001,91 @@ def _extract_lesson_candidates(scan):
             })
 
     return candidates
+
+
+def _unread_background_results(path):
+    """obs 0214: run_in_background tool_uses whose result was never read back. A completion
+    notice means the task finished, not that its output was used."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return []   # transcript gone between Scan and report — nothing to read
+    bg, out_paths, reads = [], {}, []
+    for line_num, raw in enumerate(lines, 1):
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            d = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        if d.get("output-file") and d.get("task-id"):
+            out_paths[str(d["task-id"])] = str(d["output-file"])
+        msg = d.get("message") or {}
+        cont = msg.get("content") if isinstance(msg, dict) else None
+        uses = [b for b in cont if isinstance(b, dict) and b.get("type") == "tool_use"] \
+            if isinstance(cont, list) else []
+        for u in uses:
+            name, inp = u.get("name") or "", u.get("input") or {}
+            if name == "run_in_background":
+                bg.append({"id": str(u.get("id") or ""), "line": line_num,
+                           "desc": str(inp.get("description") or "")[:80]})
+            elif name == "Read":
+                reads.append((line_num, str(inp.get("file_path") or "")))
+            elif name == "Bash":
+                reads.append((line_num, str(inp.get("command") or "")))
+    unread = []
+    for b in bg:
+        my = out_paths.get(b["id"], "")
+        hit = any(ln > b["line"] and (b["id"] in ref or (my and my in ref))
+                  for ln, ref in reads)
+        if not hit:
+            unread.append(b)
+    return unread
+
+
+def _find_forks(path):
+    """obs 0183: resumed forks share the original transcript's message uuids — report each
+    fork's shared prefix and unique tail, so audit acts only on what is unique to the named
+    copy instead of redoing finished work."""
+    uuids = set()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                try:
+                    d = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(d, dict) and d.get("uuid"):
+                    uuids.add(d["uuid"])
+    except OSError:
+        return []   # transcript gone between Scan and report — nothing to fork-check
+    forks = []
+    d = os.path.dirname(path)
+    for fn in sorted(os.listdir(d)):
+        fp_ = os.path.join(d, fn)
+        if not fn.endswith(".jsonl") or fp_ == path:
+            continue
+        shared = total = 0
+        try:
+            with open(fp_, encoding="utf-8", errors="replace") as fh:
+                for raw in fh:
+                    try:
+                        o = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(o, dict) and o.get("uuid"):
+                        total += 1
+                        if o["uuid"] in uuids:
+                            shared += 1
+        except OSError:
+            continue
+        if shared >= 3:   # a fork shares the copied history, not a coincidence
+            forks.append({"file": fn, "shared": shared, "unique_tail": total - shared})
+    return forks
 
 
 def _flatten(d):
@@ -2020,6 +2139,8 @@ def lessons(paths):
     c_self = counts.get("self-correction", 0)
     c_schema = counts.get("schema-error", 0)
     c_guard = counts.get("guard-block", 0)
+    c_queued = sum(1 for c in all_candidates if c.get("category") == "queued-prompt")
+    c_corr -= c_queued   # obs 0102: queued prompts are a separate bucket, not corrections
     total = len(all_candidates)
 
     # 0.13.6 (obs 0083/0050): a class zero is only a finding when the self-test corpus can
@@ -2042,7 +2163,7 @@ def lessons(paths):
         return 0
 
     # Summary line the main skill reads
-    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks)")
+    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks)")
 
     # Group by type for display
     by_type = collections.defaultdict(list)
@@ -2061,7 +2182,7 @@ def lessons(paths):
 
     # Final line for the main skill
     if total > 0:
-        print(f"\n{total} lesson candidates found ({cfmt('correction', c_corr)} corrections, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('guard-block', c_guard)} guard-blocks) — run harvest-lessons? (~{total * 1.5:.0f}K budgeted)")
+        print(f"\n{total} lesson candidates found ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('guard-block', c_guard)} guard-blocks) — run harvest-lessons? (~{total * 1.5:.0f}K budgeted)")
 
     # 0.13.13 (Task 6): RECALL GAP under a GAPS header — the session wrote lesson-shaped
     # durable records but the scanner found nothing near them.
@@ -2186,6 +2307,8 @@ def main(argv=None):
             "api_errors": s.api_errors, "denials": dict(s.denials),
             "plugins": sorted(s.plugins), "skills": sorted(s.skills),
             "redaction": redaction_status(),
+            "unread_background": _unread_background_results(s.path),
+            "forks": _find_forks(s.path),
         } for s in scans], indent=1))
         return 0
 

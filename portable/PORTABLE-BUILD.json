@@ -172,20 +172,20 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "b7295031b1952e0416ccbe98c2bde19826cfffea7c9a550315288eae7fd70b43",
+    ".claude-plugin/plugin.json": "8e0115bf01a0fb7ac4834bb12bc9bdb2c44d6ef5877c7102b2eccf036d83e770",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "fd303cf7e2b4eb7cf0f9f17e71c8502382fc1cec7e5742138f3b809e477758f9",
-    "scripts/audit-scan.py": "b3276d0e094b327b03bdbc800b66aa28d6a91db730bb6130b95fd3cff87ed626",
+    "scripts/audit-scan.py": "242b1f146a891d3e0a327337b155b0f0ede474e5e1c71a3b90b68fdd085174f6",
     "scripts/memory-index-audit.py": "ab24846b95c1a51dd4dbf00a60d9e6ffa4003dbf42189f6c6530b0798c30a11a",
     "scripts/memory-index-reviewed.txt": "1ddc10ba369ed50c6547634b6baf9bdbf131dc4c2293c4dc680b5dda3b117734",
     "scripts/observation-log.py": "4e05ca2026ca619086a7f7cc76eb0a6d63020d517f58c4fb24ea9f79043e532e",
-    "scripts/redact-secret.py": "8910b2404b71aa5816f9830a8ef33e1cfb4204ddfbc452a425d1f75f48089382",
+    "scripts/redact-secret.py": "f43b97387478d90b33cf5b719aa24ff4f05f8be994a5f089fd9b0d744c7c2e9a",
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
     "scripts/verify-state.py": "ec3cc3848714921919a6fd699406205374bfc3afda17d958c8d12dde13cdf52e",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
-    "skills/audit-loose-ends/SKILL.md": "e78b3656beb335630cc6a61737bdc6b5e8c11c5d2d1747c48ef93f1700b410d7",
+    "skills/audit-loose-ends/SKILL.md": "51c8873102e3b4fdaeaa32384aaab10fafac72a353a7c27983c86b3e6aad2980",
     "skills/harvest-lessons/SKILL.md": "ab51ec2ed50a9ae5f67830853843d43eff6296249b5b30b6e83893a8e698bb1d",
-    "tests/fixtures/lessons-corpus.txt": "74db0cb9fdd0becbb884f2be6482d4c34807d62459c66346660bd5dcb9c8b1a3",
+    "tests/fixtures/lessons-corpus.txt": "30a90665e7345b73b88d95bdd18d1d6aa6c4dd745d5fae4d93522f0713e87a00",
     "tests/fixtures/lessons-scenarios/correction--answer-note.jsonl": "cd22629cabb366dc7d6c6a266b12a68c3717f80878534522cb92023ca65a1d21",
     "tests/fixtures/lessons-scenarios/correction--queue-operation.jsonl": "5a50711e427470939a7eed8f0b75f824b42621a00e9323fa9bf8630c822164f6",
     "tests/fixtures/lessons-scenarios/decision--block-shape.jsonl": "b67596edd060e8e2427055def720c8615e9ba72de2ce1fac73b99b5d34eb81f7",
@@ -193,7 +193,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "8ca1a18a79aada4fcd739ba1d7b2ae0159639a86",
+  "source_commit": "62d7d0bfcdb6567dcb120b1d393937b8f83b7f5d",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }

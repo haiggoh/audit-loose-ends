@@ -1169,7 +1169,8 @@ try:
     check("QOP-ADVICE" in r.stdout, "0.13.6: a mid-turn queue-operation enqueue is read as a user turn")
     eq(r.stdout.count("QOP-ADVICE"), 1, "0.13.6: the queue-operation remove twin does not double-count")
     eq(r.stdout.count("USER-CLARITY"), 1, "0.13.6: a user record and its truncated last-prompt twin count once")
-    check("6 corrections" in r.stdout, "0.13.10: 6 corrections (2 last-prompt + 3 queue-op + 1 user)")
+    check("3 corrections" in r.stdout and "3 queued-prompt" in r.stdout,
+          "obs 0102: 6 prompts = 3 corrections + 3 queued-prompt (queue-op bucketed, not counted)")
     check("QOP-IGNORE" in r.stdout, "0.13.10 (obs 0084): 'can not be ignored / has to be resolved' fires")
     check("QOP-SURVIVE" in r.stdout, "0.13.10 (obs 0084): 'should survive' fires")
 finally:
@@ -1701,3 +1702,100 @@ if _fail:
     print(f"FAILURES: {_fail}")
     raise SystemExit(1)
 print("ALL PASS")
+
+
+# ---- wave 6 (2026-12-10): obs 0102 / 0165 / 0183 / 0214 / 0215 ------------------------
+
+def _write(path, recs):
+    with open(path, "w") as fh:
+        for r in recs:
+            fh.write(json.dumps(r) + "\n")
+    return path
+
+
+def _bg_recs(read_back):
+    recs = [
+        {"type": "assistant", "uuid": "u1", "message": {"content": [
+            {"type": "tool_use", "id": "bg1", "name": "run_in_background",
+             "input": {"description": "QC dispatch wave"}}]}},
+        {"type": "task-notification", "task-id": "bg1", "output-file": "/tmp/x/tasks/bg1.output"},
+    ]
+    if read_back:
+        recs.append({"type": "assistant", "uuid": "u2", "message": {"content": [
+            {"type": "tool_use", "id": "r1", "name": "Read",
+             "input": {"file_path": "/tmp/x/tasks/bg1.output"}}]}})
+    return recs
+
+
+def test_obs0214_unread_background_results(tmp=None):
+    d = tempfile.mkdtemp()
+    unread = _write(os.path.join(d, "a.jsonl"), _bg_recs(False))
+    read = _write(os.path.join(d, "b.jsonl"), _bg_recs(True))
+    assert [b["id"] for b in A._unread_background_results(unread)] == ["bg1"]
+    assert A._unread_background_results(read) == []
+
+
+def test_obs0183_forks_detected_by_shared_uuids():
+    d = tempfile.mkdtemp()
+    shared = [{"type": "user", "uuid": "s%d" % i, "message": {"content": "hi"}} for i in range(5)]
+    main = _write(os.path.join(d, "main.jsonl"), shared + [{"type": "user", "uuid": "m1"}])
+    fork = _write(os.path.join(d, "fork.jsonl"), shared + [{"type": "user", "uuid": "f1"},
+                                                           {"type": "user", "uuid": "f2"}])
+    forks = A._find_forks(main)
+    assert len(forks) == 1 and forks[0]["file"] == "fork.jsonl"
+    assert forks[0]["shared"] == 5 and forks[0]["unique_tail"] == 2
+    assert A._find_forks(fork) == [] or A._find_forks(fork)[0]["file"] == "main.jsonl"
+
+
+def test_obs0165_exec_denial_is_not_guard_block():
+    d = tempfile.mkdtemp()
+    p = _write(os.path.join(d, "s.jsonl"), [
+        {"type": "assistant", "uuid": "a1", "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "./x.sh"}}]}},
+        {"type": "user", "uuid": "a2", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": True,
+             "content": "(eval):1: permission denied: ./x.sh\nExit code 126"}]}},
+    ])
+    got = A._extract_lesson_candidates(A.Scan(p).run())
+    assert "guard-block" not in {c["type"] for c in got}
+
+
+def test_obs0102_queued_command_is_not_a_correction():
+    d = tempfile.mkdtemp()
+    p = _write(os.path.join(d, "s.jsonl"), [
+        {"type": "queue-operation", "operation": "enqueue", "queuedCommand": True,
+         "content": "actually no — stop, why did you pick the other one"},
+        {"type": "queue-operation", "operation": "enqueue",
+         "content": "actually, don't do that — why did you pick X"},
+    ])
+    got = A._extract_lesson_candidates(A.Scan(p).run())
+    corr = [c for c in got if c["type"] == "correction"]
+    assert len(corr) == 1 and corr[0]["category"] == "queued-prompt"
+
+
+def test_obs0215_fail_on_hit_exits_1_on_hits():
+    d = tempfile.mkdtemp()
+    dirty = os.path.join(d, "dirty.txt")
+    with open(dirty, "w") as fh:
+        fh.write("key sk-abcdef0123456789abcdef0123456789abcdef\n")
+    clean = os.path.join(d, "clean.txt")
+    with open(clean, "w") as fh:
+        fh.write("nothing here\n")
+    rs = os.path.join(HERE, "..", "scripts", "redact-secret.py")
+    r_hit = subprocess.run([sys.executable, rs, "--scan-only", "--fail-on-hit", dirty],
+                           capture_output=True, text=True)
+    r_clean = subprocess.run([sys.executable, rs, "--scan-only", "--fail-on-hit", clean],
+                             capture_output=True, text=True)
+    assert r_hit.returncode == 1, r_hit.stdout + r_hit.stderr
+    assert r_clean.returncode == 0, r_clean.stdout + r_clean.stderr
+
+
+for _fn in (test_obs0214_unread_background_results, test_obs0183_forks_detected_by_shared_uuids,
+            test_obs0165_exec_denial_is_not_guard_block, test_obs0102_queued_command_is_not_a_correction,
+            test_obs0215_fail_on_hit_exits_1_on_hits):
+    try:
+        _fn()
+        print("  PASS:", _fn.__name__)
+    except AssertionError as e:
+        _fail += 1
+        print("  FAIL:", _fn.__name__, e)
