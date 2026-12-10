@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.21] — 2026-12-10 — closing report: deferred steps stay Open, named owners; skill back in budget
+
+### Changed — closing report refined after the user's review of I1–I4 (2026-12-10; spec R9–R11)
+- **Open** now holds anything already discussed, planned or deferred in this session and still
+  open; **Next session** holds only NEW natural continuations, so the two can't be confused (R9).
+- Scanning every concurrent session is optional, but an item is left out only when the agent knows
+  which session owns it (a takeover lineage knows its driver), saying "handled by <session>" in one
+  line; unsure → it stays Open (R10).
+
+### Changed — skill body back inside the 1500-word budget (R11)
+- Version notes and tool details moved to `docs/skill-history.md` ("Moved out of SKILL.md in
+  0.13.21"); every rule stays. Deletion review: red/green word diff, each removed span mapped to its
+  new home, different-family review (StepFun Step 5 Preview) — its 5 valid findings fixed
+  (`never leave a dangling target` and `Committed` fixtures restored, R9/R10 wording tightened).
+- `tests/test_skill.sh`: 2 new pins (R9, R10), both mutation-checked RED.
+
 ## [0.13.20] — 2026-12-10 — wrap closing report: three answers, exact all-clear
 
 ### Changed — the wrap ends with a fixed closing report (user, 2026-12-10; spec `docs/superpowers/specs/2026-12-10-wrap-closing-report.md`)
