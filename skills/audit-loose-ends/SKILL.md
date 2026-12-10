@@ -25,9 +25,8 @@ calls open?"*
 "$CLAUDE_PLUGIN_ROOT/scripts/audit-scan.py" --all-projects --since 2026-09-01
 ```
 
-It streams the raw JSONL from outside and prints a few KB: durable records modified grouped by
-surface, waypoints commands run, commits/tags/releases by repo, automation actually *changed*, and a
-GAPS section. **It tells you WHERE, never WHETHER** — it reports which files changed, never whether
+It reads the raw JSONL from outside and prints a few KB: durable records by surface, waypoints
+commands, commits/tags/releases, automation actually *changed*, and GAPS. **It tells you WHERE, never WHETHER** — it reports which files changed, never whether
 the change is correct. It is not a substitute for the surface checks: Steps 1–8 are still the looking.
 
 Read `DURABLE RECORDS MODIFIED` (backed by a change record) with more confidence than
@@ -64,8 +63,7 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    "$CLAUDE_PLUGIN_ROOT/scripts/memory-index-audit.py" --stale-desc [--reviewed "$CLAUDE_PLUGIN_ROOT/scripts/memory-index-reviewed.txt"]
    ```
    (read-only; exits 1 on orphans/broken links; flags in `--help`.)
-2. **Project notes** (e.g. `PROJECT-NOTES.md` in the relevant repos): do "remaining"/"next" lists
-   still list things that are done?
+2. **Project notes** (e.g. `PROJECT-NOTES.md`): do "remaining"/"next" lists still list done work?
 3. **Reminders / scheduled tasks**: still needed, or fired-and-forgotten?
 4. **Task list**: anything stuck pending/in-progress that's actually done?
 5. **Skill observations** (SOFT DEPENDENCY — probe, never assume the path; prints `none` when there
@@ -92,8 +90,9 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    earlier session. A falsely-parked `waiting` item is the same defect pointed the other way: it hides
    work that is ready. `resolve` keys only on the target's done flag;
    the milestone is descriptive, not evaluated by the CLI — read each `list --waiting` milestone
-   yourself and release a landed one with `waypoints.py triage <id> --clear`, saying why. Dangling target: repoint with
-   `triage <id> --waiting-on "<real-id> @ …"`. An unrecognised-command error from `resolve` means
+   yourself and release a landed one with `waypoints.py triage <id> --clear`, saying why. Never
+   leave a dangling target: repoint with `triage <id> --waiting-on "<real-id> @ …"`. An
+   unrecognised-command error from `resolve` means
    waypoints is too old for the waiting tier — skip to prune. Released items return untriaged:
    `waypoints.py triage <id> --tier …`.
    Residual-scope check: if an item's remainder is a subset of a sibling's full scope, close it with
@@ -110,7 +109,7 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    body can leak a credential too (a ttyd `/token` route returns base64 user:pass) — test auth by
    STATUS (`curl -o /dev/null -w '%{http_code}'`),
    never by content. A key found only in a LOCAL transcript was not leaked; rotate only what left
-   the machine. Fixtures hold key TEMPLATES, never literals. Never print a secret and then scrub
+   the machine. Committed fixtures hold key TEMPLATES, never literals. Never print a secret and then scrub
    it — filter by NAME before any value is emitted.
 8. **Local record repos** (`$RECORD_REPOS`, default `~/.claude/plans/`) — SOFT DEPENDENCY: probe
    `command -v git` first; absent → skip silently. If a git repo, at wrap-up run
@@ -118,8 +117,8 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    stage), never add a remote, never push; skip files modified in the
    last ~2 minutes and name them in the report (another session may still be writing). If the dir
    is NOT a repo, on FIRST invocation explain the benefit in 2–3 lines and ask via
-   **AskUserQuestion**: (1) set up now — `git init`, initial commit by path, no remote
-   (recommended); (2) ask again later (snooze); (3) never ask again (durably disables this step).
+   **AskUserQuestion**: (1) set up now — `git init`, commit by path, no remote (recommended);
+   (2) snooze; (3) never ask again (durable).
    The choice must be VISIBLE, not hidden state: store it in a documented file
    (`~/.claude/.audit-loose-ends/record-repos.json`, schema in `docs/skill-history.md`). A declined
    step prints nothing and never nags.
@@ -143,9 +142,10 @@ not asking for them. Answer three questions under bold labels; **never print the
 an empty block.
 
 1. **Open** — what this session left open that no known **concurrent session** already handles,
-   including anything already discussed, planned or deferred, and anything deliberately parked.
-   Scanning every session is optional, but leave an item out only when you know which session owns
-   it (a takeover lineage knows its current driver) — then name that session. Unsure → keep it in Open.
+   including anything already discussed, planned or deferred in this session and still open, and
+   anything deliberately parked. You need not scan every session, but leave an item out only when you
+   know which session owns it (a takeover lineage knows its driver; `~/.claude/sessions/*.json`;
+   cross-session messages) — then name that session: "handled by <session>", one line. Unsure → keep it in Open.
    Per item: what · home (waypoint / memory / ledger line) · next action.
 2. **Still running** — background tasks, watchers, servers or subagents this session started, plus
    any result you never read (read it first). Verdict each: **worth waiting** (why, ~how long) or
