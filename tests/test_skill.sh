@@ -80,7 +80,7 @@ has "R2 excludes work a concurrent session owns"  'concurrent session'
 grep -qi 'still running' "$SKILL";                check $? "R3 has a still-running block"
 has "R3 each running item gets a close verdict"   'safe to close'
 has "R3 ...or a wait verdict"                     'worth waiting'
-has "I2 unsure ownership names the owner"         'name the owner'
+has "I2/R10 unsure ownership stays Open"          'Unsure → keep it in Open'
 has "R4 never generic backlog"                    'never generic backlog'
 has "I1 all-clear may carry a next-session line"  'optional next-session line'
 has "I3 an unread background result counts"      'never read'
@@ -90,6 +90,8 @@ has "R6 exact all-clear, first form"              'No loose ends remain open fro
 has "R6 exact all-clear, second form"             'All loose ends tied.'
 has "R6 sendoff reads the clock, never guesses"   'read the clock'
 has "R7 STE-inspired style rule"                  'Simplified Technical English'
+has "R9 a deferred planned step is Open, not Next" 'already discussed, planned or deferred'
+has "R10 handing off an item names the session"   'name that session'
 HARVEST="$HERE/../skills/harvest-lessons/SKILL.md"
 grep -qF '| Candidate | Verdict | Where |' "$HARVEST"; check $? "R8 harvest report is one table"
 grep -qF 'Simplified Technical English' "$HARVEST";   check $? "R8 harvest report follows the style rule"

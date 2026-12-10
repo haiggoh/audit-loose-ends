@@ -33,3 +33,26 @@ this file keeps the stories and the numbers behind them.
   from another session — hence skip files modified in the last ~2 minutes and name them.
 - **Heredoc under-report:** caught by `ls -lt` over the records dir, which remains the cross-check
   for scripted-edit sessions.
+
+## Moved out of SKILL.md in 0.13.21 (budget trim after the closing-report rewrite)
+
+The rules stay in the skill; these are the version notes and details that explained them.
+
+- **Lesson classes (0.13.6 / 0.13.13):** user turns are read from `last-prompt`, raw `user`, and
+  mid-turn `queue-operation` records alike. The six reported classes are correction,
+  retry-after-fail, decision, self-correction, schema-error, guard-block; a class the self-test
+  corpus cannot fire prints UNKNOWN, not 0.
+- **Heredoc write calls (0.11.0):** since this release a write CALL inside an interpreter heredoc is
+  listed, tagged *(inside a heredoc body)*.
+- **redact-secret's five filter layers:** boundary → vendor shape → entropy →
+  assignment-not-keyword → value sanity. Fixture template examples: `sk-ant-api03-{A:95}`,
+  `AKIA{U:16}` (see "Fixture templates" above).
+- **memory-index-audit flags:** `--stale-desc` flags memory bodies announcing corrections the
+  `MEMORY.md` description does not reflect; `--reviewed FILE` suppresses known exceptions — one
+  filename per line, inline `#` comments stripped.
+- **record-repos choice file schema:** `~/.claude/.audit-loose-ends/record-repos.json` =
+  `{"<dir>": {"state": "never"|"snoozed"|"enabled", "since": "YYYY-MM-DD"}}`; a small
+  `record-repos` subcommand may show and reset it. The per-user memory `plans-dir-is-local-git-repo`
+  keeps only the machine-specific fact and points at step 8 — no duplicated rule.
+- **cc-transcript vs audit-scan:** a different tool for a different question, and a much larger
+  artifact.

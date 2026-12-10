@@ -31,25 +31,21 @@ GAPS section. **It tells you WHERE, never WHETHER** — it reports which files c
 the change is correct. It is not a substitute for the surface checks: Steps 1–8 are still the looking.
 
 Read `DURABLE RECORDS MODIFIED` (backed by a change record) with more confidence than
-`DURABLE RECORDS WRITTEN BY A SHELL COMMAND` (inferred from a `>`/heredoc/`sed -i`/`tee` command —
-the command may have failed or only named the path; confirm those before acting on them).
+`DURABLE RECORDS WRITTEN BY A SHELL COMMAND` (inferred from a `>`/heredoc/`sed -i`/`tee` command
+that may have failed or only named the path — confirm before acting).
 
 **Lesson candidates.** The scanner prints a `lessons: N candidates (…)` summary line; if N>0, offer
-harvest-lessons once (~N×1.5K budgeted). Since 0.13.6 user turns are read from `last-prompt`, raw
-`user`, and mid-turn `queue-operation` records alike, and a zero in a class the self-test corpus
-cannot fire prints UNKNOWN, not 0. `--self-test` must fire all six reported classes
-(correction, retry-after-fail, decision, self-correction, schema-error, guard-block).
+harvest-lessons once (~N×1.5K budgeted). UNKNOWN in a class is not a zero; `--self-test` must fire
+all six classes.
 
-**Heredoc bodies.** Since 0.11.0 a write CALL inside an interpreter heredoc is listed, tagged
-*(inside a heredoc body)*; a path merely NAMED in the body is not. Still blind: a script written to
-a file and run later, a runtime-computed target, non-Python bodies — cross-check with `ls -lt` over
-the records dir, bounded by the printed session span.
+**Heredoc bodies.** A write CALL inside an interpreter heredoc is listed, tagged *(inside a heredoc
+body)*; a path merely NAMED there is not. Still blind: a script written to a file and run later, a
+runtime-computed target, non-Python bodies — cross-check with `ls -lt` over the records dir, bounded
+by the printed session span.
 
-Run the scan on an ordinary wrap too: after a compaction your record of the early session is gone
-while the transcript's is not. Audit a big session the way `resume-interrupted` recovers one: from a
-FRESH session reading the digest — nothing from the old session enters context except the digest. Treat a
-digest-vs-memory disagreement as the digest being right about *what happened* and you being right
-about *what it meant*.
+Run the scan on an ordinary wrap too: after a compaction your record of the early session is gone,
+the transcript's is not. Audit a big session from a FRESH session reading only the digest. On a
+disagreement the digest is right about *what happened*, you about *what it meant*.
 
 When the digest raises a question, quote just the thread:
 
@@ -57,8 +53,7 @@ When the digest raises a question, quote just the thread:
 "$CLAUDE_PLUGIN_ROOT/scripts/audit-scan.py" --quote 'waypoints.*done' --budget 3000
 ```
 
-For full chronology (reconstructing *reasoning*, not *changes*) use `cc-transcript` — a different
-tool for a different question, and a much larger artifact.
+For *reasoning*, not *changes*, use `cc-transcript`.
 
 ## The procedure
 
@@ -68,9 +63,7 @@ tool for a different question, and a much larger artifact.
    ```sh
    "$CLAUDE_PLUGIN_ROOT/scripts/memory-index-audit.py" --stale-desc [--reviewed "$CLAUDE_PLUGIN_ROOT/scripts/memory-index-reviewed.txt"]
    ```
-   (`--stale-desc` flags memory bodies announcing corrections not reflected in `MEMORY.md`; exits 1
-   on orphans/broken links; read-only. `--reviewed` suppresses known exceptions — one filename per
-   line, inline `#` comments stripped.)
+   (read-only; exits 1 on orphans/broken links; flags in `--help`.)
 2. **Project notes** (e.g. `PROJECT-NOTES.md` in the relevant repos): do "remaining"/"next" lists
    still list things that are done?
 3. **Reminders / scheduled tasks**: still needed, or fired-and-forgotten?
@@ -95,16 +88,14 @@ tool for a different question, and a much larger artifact.
    waypoints.py prune                      # move done items to the archive
    waypoints.py archive list               # the paper trail (`reopen <id>` restores one)
    ```
-   Ordering: **`done` → `resolve` → `prune`**. Run `resolve` every pass even if you touched no waiting
-   items — a release may have been earned in an earlier session. Releasing a falsely-parked `waiting` item is the same
-   defect class pointed the other way — a false block hides work that is ready to start. `resolve`
-   keys only on the target's done flag, and the milestone is descriptive, not evaluated by the CLI:
-   read each `list --waiting` milestone yourself, and when it has landed but the target has not,
-   release the item with `waypoints.py triage <id> --clear` and say why. Dangling targets: repoint
-   with `triage <id> --waiting-on "<real-id> @ …"`, never leave them dangling. An
-   unrecognised-command error from `resolve` means the installed waypoints is too old for the
-   waiting tier — skip it and carry on to prune. Released items come back untriaged on purpose; assign
-   them with `waypoints.py triage <id> --tier …`.
+   Ordering: **`done` → `resolve` → `prune`**. Run `resolve` every pass; a release may date from an
+   earlier session. A falsely-parked `waiting` item is the same defect pointed the other way: it hides
+   work that is ready. `resolve` keys only on the target's done flag;
+   the milestone is descriptive, not evaluated by the CLI — read each `list --waiting` milestone
+   yourself and release a landed one with `waypoints.py triage <id> --clear`, saying why. Dangling target: repoint with
+   `triage <id> --waiting-on "<real-id> @ …"`. An unrecognised-command error from `resolve` means
+   waypoints is too old for the waiting tier — skip to prune. Released items return untriaged:
+   `waypoints.py triage <id> --tier …`.
    Residual-scope check: if an item's remainder is a subset of a sibling's full scope, close it with
    its outcome and transfer priority. `scripts/waypoint-reconcile.py` does this deterministically
    when waypoints is installed.
@@ -114,14 +105,13 @@ tool for a different question, and a much larger artifact.
    "$CLAUDE_PLUGIN_ROOT/scripts/verify-paths.sh" --null
    "$CLAUDE_PLUGIN_ROOT/scripts/redact-secret.py" --scan-only --require FILE...
    ```
-   Five filter layers (boundary → vendor shape → entropy → assignment-not-keyword → value sanity);
-   `--explain-filtered` shows every near-miss and why; `--self-test` proves the no-false-negative
-   property. `password=`/`token=` hits are report-only without `--include-assignments`. A printed
-   response body can leak a credential too (a ttyd `/token` route returns base64 user:pass) — test
-   auth by STATUS (`curl -o /dev/null -w '%{http_code}'`), never by content. A key found only in a
-   LOCAL transcript was not leaked; rotate only what actually left the machine. Committed fixtures
-   hold key TEMPLATES (`sk-ant-api03-{A:95}`, `AKIA{U:16}`), never literals. Never print a secret
-   and then scrub it — filter by NAME before any value is emitted.
+   `--explain-filtered` shows every near-miss; `--self-test` proves no false negatives;
+   `password=`/`token=` hits are report-only without `--include-assignments`. A printed response
+   body can leak a credential too (a ttyd `/token` route returns base64 user:pass) — test auth by
+   STATUS (`curl -o /dev/null -w '%{http_code}'`),
+   never by content. A key found only in a LOCAL transcript was not leaked; rotate only what left
+   the machine. Fixtures hold key TEMPLATES, never literals. Never print a secret and then scrub
+   it — filter by NAME before any value is emitted.
 8. **Local record repos** (`$RECORD_REPOS`, default `~/.claude/plans/`) — SOFT DEPENDENCY: probe
    `command -v git` first; absent → skip silently. If a git repo, at wrap-up run
    `redact-secret.py --scan-only` on the changed files FIRST, then commit by path (NUL-delimited
@@ -130,12 +120,9 @@ tool for a different question, and a much larger artifact.
    is NOT a repo, on FIRST invocation explain the benefit in 2–3 lines and ask via
    **AskUserQuestion**: (1) set up now — `git init`, initial commit by path, no remote
    (recommended); (2) ask again later (snooze); (3) never ask again (durably disables this step).
-   The choice must be VISIBLE, not hidden state: store it in a documented file, e.g.
-   `~/.claude/.audit-loose-ends/record-repos.json`
-   (`{"<dir>": {"state": "never"|"snoozed"|"enabled", "since": "YYYY-MM-DD"}}`); a tiny
-   `record-repos` subcommand can show and reset it. A declined step prints nothing and never nags.
-   The per-user memory `plans-dir-is-local-git-repo` keeps only the machine-specific fact and
-   points at this step — no duplicated rule.
+   The choice must be VISIBLE, not hidden state: store it in a documented file
+   (`~/.claude/.audit-loose-ends/record-repos.json`, schema in `docs/skill-history.md`). A declined
+   step prints nothing and never nags.
 
 While reconciling, sweep memories/notes for pending markers (⏳, REMAINING, TODO) not yet tracked as
 waypoints and add them — here in the audit pass, never in a startup hook. When a session shipped an
@@ -155,19 +142,21 @@ The **last block** of every wrap, after any harvest-lessons report — serving t
 not asking for them. Answer three questions under bold labels; **never print the questions**; drop
 an empty block.
 
-1. **Open** — what this session left open that no known **concurrent session** already handles
-   (check the live sessions you can see, e.g. `~/.claude/sessions/*.json`, and cross-session
-   messages; unsure → name the owner). Include anything deliberately parked. Per item: what · home
-   (waypoint / memory / ledger line) · next action.
+1. **Open** — what this session left open that no known **concurrent session** already handles,
+   including anything already discussed, planned or deferred, and anything deliberately parked.
+   Scanning every session is optional, but leave an item out only when you know which session owns
+   it (a takeover lineage knows its current driver) — then name that session. Unsure → keep it in Open.
+   Per item: what · home (waypoint / memory / ledger line) · next action.
 2. **Still running** — background tasks, watchers, servers or subagents this session started, plus
    any result you never read (read it first). Verdict each: **worth waiting** (why, ~how long) or
    **safe to close** (how).
-3. **Next session** — only steps that are a natural continuation of this work; never generic backlog.
+3. **Next session** — only NEW suggestions, a natural continuation of this work;
+   never generic backlog. A step already agreed or deferred belongs in Open, never here.
 
 **All-clear** only when the work is finished and blocks 1–2 are empty: one line of receipts (tests,
-repos clean, store reconciled, secrets clean), an optional next-session line (a next step does not
-make finished work unfinished), then exactly `No loose ends remain open from this session.` or
-`All loose ends tied.` and a friendly sendoff. For the time of day, read the clock — never guess.
+repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only),
+then exactly `No loose ends remain open from this session.` or `All loose ends tied.` and a friendly
+sendoff. For the time of day, read the clock — never guess.
 
 **Style, whole wrap:** concise and precise. Borrow from Simplified Technical English — short active
 sentences, plain words — but sound human. Markdown labels, bullets, tables; no prose paragraphs; each

@@ -51,3 +51,24 @@ Status: approved by the user 2026-12-10 (session start, 01:17 CET). Owner: `skil
 - **I3 (R3):** "running" includes a finished background task whose result this session never read
   (task-observer obs 0214): its verdict is "read it first".
 - **I4 (R6):** the existing receipts rule stays — an all-clear names its receipts in one line.
+
+## User review of I1–I4 (2026-12-10, 01:36 CET — all four confirmed, two refined; verbatim)
+
+> on 1: yes it can, but it's optional. if it's a natural next step, but not a deferred planned step
+> that's previously been discussed or mentioned, that difference must be clear and obvious. on 2:
+> scanning all concurrent sessions isn't mandatory, but for example free-agent takeovers have
+> knowledge about their lineage and can switch the driver back and forth so in that case they should
+> know who owns the remaining work if a concurrent session is assumed to handle it they should know
+> and be able to tell the user.
+
+Resulting requirements (0.13.21):
+
+- **R9 (from I1):** "Next session" holds only NEW suggestions that naturally continue the work. A step
+  already discussed, planned or deferred is an **Open** item (it blocks the all-clear), never a
+  next-session suggestion. The output makes the difference obvious.
+- **R10 (from I2):** scanning every concurrent session is optional. But an item may be left out as
+  "handled elsewhere" only when the agent knows WHICH session owns it (a takeover lineage knows its
+  current driver) and names that session to the user. Not known → list it as Open.
+- **R11 (user, same review):** trim the skill body back inside the 1500-word budget now, as a deletion
+  review: every removed passage mapped to its new home, independent different-family review before
+  shipping.
