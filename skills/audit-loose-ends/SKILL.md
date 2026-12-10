@@ -165,8 +165,9 @@ an empty block.
 3. **Next session** — only steps that are a natural continuation of this work; never generic backlog.
 
 **All-clear** only when the work is finished and blocks 1–2 are empty: one line of receipts (tests,
-repos clean, store reconciled, secrets clean), then exactly `No loose ends remain open from this session.`
-or `All loose ends tied.` and a friendly sendoff. For the time of day, read the clock — never guess.
+repos clean, store reconciled, secrets clean), an optional next-session line (a next step does not
+make finished work unfinished), then exactly `No loose ends remain open from this session.` or
+`All loose ends tied.` and a friendly sendoff. For the time of day, read the clock — never guess.
 
 **Style, whole wrap:** concise and precise. Borrow from Simplified Technical English — short active
 sentences, plain words — but sound human. Markdown labels, bullets, tables; no prose paragraphs; each

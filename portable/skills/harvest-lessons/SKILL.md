@@ -83,9 +83,9 @@ If over limit or no headroom, report and do not write.
 
 ### 6. Report
 
-One table, one row per candidate that led to an action; no prose before or after it. Verdict is
-**promoted**, **reinforced** or **skipped**; Where is the file or rule touched (or the skip reason in
-a few words). Count noise in one line under the table instead of giving it rows. Same style rule as
+One table, one row per candidate that led to an action; no other prose than one noise-count line
+under it. Verdict is **promoted**, **reinforced** or **skipped**; Where is the file or rule touched
+(or the skip reason in a few words). Same style rule as
 the audit-loose-ends closing report: Simplified Technical English cues, short and plain, not robotic.
 
 | Candidate | Verdict | Where |
