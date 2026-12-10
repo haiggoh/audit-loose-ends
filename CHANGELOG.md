@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.13.20] — 2026-12-10 — wrap closing report: three answers, exact all-clear
+
+### Changed — the wrap ends with a fixed closing report (user, 2026-12-10; spec `docs/superpowers/specs/2026-12-10-wrap-closing-report.md`)
+- `skills/audit-loose-ends/SKILL.md` "Closing report": the wrap's last block answers three
+  questions, without printing them: **Open** (only what no known concurrent session handles),
+  **Still running** (each with a worth-waiting / safe-to-close verdict; an unread result counts),
+  **Next session** (natural continuations only). All-clear only when nothing is open or running:
+  exactly `No loose ends remain open from this session.` or `All loose ends tied.` plus a friendly
+  sendoff (read the clock, never guess the hour).
+- Standing style rule for the whole wrap: concise, STE-inspired but human, markdown structure, no
+  prose paragraphs.
+- `skills/harvest-lessons/SKILL.md` "6. Report": one table (Candidate | Verdict | Where) plus one
+  noise-count line.
+- `tests/test_skill.sh`: 17 new content checks, seen RED first; out-of-family QC mutations RED.
+
+### Fixed — the ship gate ran 1 of 14 suites
+- `rtc-ship.json` `test_cmd`: the brace group closed before the pytest line, so 13 suites were
+  echoed to stdout instead of reaching `parallel` (since b1cdaad). Now all 14 run; a planted
+  SKILL.md mutation turns the gate red (exit 2).
+
 ## [0.13.19] — 2026-12-08 — memory index lines exempt from keep-every-trigger
 
 ### Changed — the 🧠 knowledge block's trim rule no longer covers memory index lines (user, 2026-12-08)
