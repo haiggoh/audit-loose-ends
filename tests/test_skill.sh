@@ -74,4 +74,20 @@ grep -qi 'not asking' "$SKILL";           check $? "presents the list instead of
 grep -qi 'deliberately parked' "$SKILL";  check $? "covers noticed-but-parked findings, not only tracked tasks"
 grep -qi 'receipts' "$SKILL";             check $? "an all-clear is allowed only with named receipts"
 
+# --- the closing report (0.13.20): three answers, exact all-clear, concise style (spec 2026-12-10) ---
+has "R1 the report is the wrap's last block"      'last block'
+has "R2 excludes work a concurrent session owns"  'concurrent session'
+grep -qi 'still running' "$SKILL";                check $? "R3 has a still-running block"
+has "R3 each running item gets a close verdict"   'safe to close'
+has "I3 an unread background result counts"      'never read'
+has "R4 follow-ups must continue this work"       'natural continuation'
+has "R5 the questions are not printed"            'never print the questions'
+has "R6 exact all-clear, first form"              'No loose ends remain open from this session.'
+has "R6 exact all-clear, second form"             'All loose ends tied.'
+has "R6 sendoff reads the clock, never guesses"   'read the clock'
+has "R7 STE-inspired style rule"                  'Simplified Technical English'
+HARVEST="$HERE/../skills/harvest-lessons/SKILL.md"
+grep -qF '| Candidate | Verdict | Where |' "$HARVEST"; check $? "R8 harvest report is one table"
+grep -qF 'Simplified Technical English' "$HARVEST";   check $? "R8 harvest report follows the style rule"
+
 [ "$fail" = 0 ] && echo "ALL PASS" || { echo "FAILURES"; exit 1; }

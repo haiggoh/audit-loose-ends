@@ -151,11 +151,26 @@ Never leave the same completion recorded as open in one place and done in anothe
 
 ## Closing report — serve the loose ends
 
-End by serving the user the loose ends, not asking for them: deferred minors, open tasks and
-follow-ups the audit found, each with its durable home (waypoint / memory / ledger line),
-including anything noticed in passing but deliberately parked — and what you'd suggest next for
-each. If none remain, say the loops are closed only with the receipts that prove it (tests run,
-repos clean, store reconciled, secrets clean) — name them. Record anything the user adds here.
+The **last block** of every wrap, after any harvest-lessons report — serving the loose ends,
+not asking for them. Answer three questions under bold labels; **never print the questions**; drop
+an empty block.
+
+1. **Open** — what this session left open that no known **concurrent session** already handles
+   (check the live sessions you can see, e.g. `~/.claude/sessions/*.json`, and cross-session
+   messages; unsure → name the owner). Include anything deliberately parked. Per item: what · home
+   (waypoint / memory / ledger line) · next action.
+2. **Still running** — background tasks, watchers, servers or subagents this session started, plus
+   any result you never read (read it first). Verdict each: **worth waiting** (why, ~how long) or
+   **safe to close** (how).
+3. **Next session** — only steps that are a natural continuation of this work; never generic backlog.
+
+**All-clear** only when the work is finished and blocks 1–2 are empty: one line of receipts (tests,
+repos clean, store reconciled, secrets clean), then exactly `No loose ends remain open from this session.`
+or `All loose ends tied.` and a friendly sendoff. For the time of day, read the clock — never guess.
+
+**Style, whole wrap:** concise and precise. Borrow from Simplified Technical English — short active
+sentences, plain words — but sound human. Markdown labels, bullets, tables; no prose paragraphs; each
+fact once. Record anything the user adds here.
 
 ## Branding (✍️)
 

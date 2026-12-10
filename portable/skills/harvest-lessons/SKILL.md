@@ -83,7 +83,16 @@ If over limit or no headroom, report and do not write.
 
 ### 6. Report
 
-For each candidate: **promoted** (where), **reinforced** (which existing rule), or **skipped** (reason).
+One table, one row per candidate that led to an action; no prose before or after it. Verdict is
+**promoted**, **reinforced** or **skipped**; Where is the file or rule touched (or the skip reason in
+a few words). Count noise in one line under the table instead of giving it rows. Same style rule as
+the audit-loose-ends closing report: Simplified Technical English cues, short and plain, not robotic.
+
+| Candidate | Verdict | Where |
+|-----------|---------|-------|
+| Retried a Write after a schema error | reinforced | memory `capture-corrected-approaches` |
+
+*Skipped as noise: 4.*
 
 ---
 
