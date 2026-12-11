@@ -387,6 +387,77 @@ cd /  # leave the tree before removing it — deleting your own cwd prints getcw
 rm -rf "$T"
 echo "== Task 4 tests added =="
 
+# ---- G8: branches already merged into the default branch (a reap that did not run) ----
+echo "== G8 merged leftovers =="
+# merged_topic <repo> <branch>: one commit on <branch>, pushed, then fast-forwarded into master.
+merged_topic() {
+    git -C "$1" checkout -q -b "$2"
+    echo "$2" > "$1/$2.txt"; git -C "$1" add "$2.txt"; git -C "$1" commit -q -m "$2"
+    git -C "$1" push -q origin "$2" 2>/dev/null
+    git -C "$1" checkout -q master
+    git -C "$1" merge -q --ff-only "$2"; git -C "$1" push -q origin master 2>/dev/null
+}
+# Every G8 case points the rtc template at a scratch path: the real one must never be read.
+NO_TPL=$(mktemp -d)/defaults.json
+
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+merged_topic "$R" topic
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8a.out 2>&1
+grep -q "WARN G8 redundant leftover: topic merged into origin/master" /tmp/g8a.out
+check "$?" "0" "G8: a merged branch is flagged as a redundant leftover"
+grep -q "branch -d topic && git -C .* push origin --delete topic" /tmp/g8a.out
+check "$?" "0" "G8: its prune line deletes the local, then the origin branch"
+n=$(grep -c "leftover: master" /tmp/g8a.out)
+check "$n" "0" "G8: the default branch itself is never flagged"
+
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+git -C "$R" worktree add -q "$T/wt" -b topic2
+echo t2 > "$T/wt/t2.txt"; git -C "$T/wt" add t2.txt; git -C "$T/wt" commit -q -m t2
+git -C "$T/wt" push -q origin topic2 2>/dev/null
+git -C "$R" merge -q --ff-only topic2; git -C "$R" push -q origin master 2>/dev/null
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8b.out 2>&1
+line=$(grep "leftover: topic2" /tmp/g8b.out)
+case "$line" in *"worktree remove "*"/wt && git -C "*"branch -d topic2"*) r=0 ;; *) r=1 ;; esac
+check "$r" "0" "G8: a leftover still checked out in a worktree removes the worktree BEFORE the branch"
+
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+echo two > "$R/two.txt"; git -C "$R" add two.txt; git -C "$R" commit -q -m two
+git -C "$R" push -q origin master 2>/dev/null
+git -C "$R" branch fresh HEAD~1
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8c.out 2>&1
+n=$(grep -c "fresh" /tmp/g8c.out)
+check "$n" "0" "G8: a fresh branch that never got a commit is not a leftover"
+grep -q "PASS G8 no merged leftovers" /tmp/g8c.out
+check "$?" "0" "G8: a repo without leftovers passes"
+
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+merged_topic "$R" topic
+echo '{"reap": false}' > "$R/rtc-ship.json"
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8d.out 2>&1
+grep -q "PASS G8 reap:false — leftovers kept by policy" /tmp/g8d.out
+check "$?" "0" "G8: a repo reap:false policy keeps leftovers quietly"
+n=$(grep -c "WARN G8" /tmp/g8d.out)
+check "$n" "0" "G8: and never warns about them"
+
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+merged_topic "$R" topic
+TPL=$(mktemp -d)/defaults.json; echo '{"reap": false}' > "$TPL"
+RTC_DEFAULTS_FILE="$TPL" $SCRIPT --repo "$R" > /tmp/g8e.out 2>&1
+grep -q "PASS G8 reap:false" /tmp/g8e.out
+check "$?" "0" "G8: a template reap:false applies to a repo without its own setting"
+echo '{"reap": true}' > "$R/rtc-ship.json"
+RTC_DEFAULTS_FILE="$TPL" $SCRIPT --repo "$R" > /tmp/g8f.out 2>&1
+grep -q "WARN G8 redundant leftover: topic" /tmp/g8f.out
+check "$?" "0" "G8: a repo reap:true overrides a template reap:false"
+echo '{"extends": false}' > "$R/rtc-ship.json"
+RTC_DEFAULTS_FILE="$TPL" $SCRIPT --repo "$R" > /tmp/g8g.out 2>&1
+grep -q "WARN G8 redundant leftover: topic" /tmp/g8g.out
+check "$?" "0" "G8: extends:false ignores the template policy"
+echo '{' > "$R/rtc-ship.json"
+RTC_DEFAULTS_FILE="$TPL" $SCRIPT --repo "$R" > /tmp/g8h.out 2>&1
+grep -q "WARN G8 rtc policy unreadable: .*rtc-ship.json" /tmp/g8h.out
+check "$?" "0" "G8: a malformed rtc-ship.json is reported, never silently ignored"
+
 n=$(grep -c getcwd "$NOISE" 2>/dev/null || true)
 check "$n" "0" "no getcwd shell-init noise (a test must not delete its own cwd)"
 rm -f "$NOISE"

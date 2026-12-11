@@ -96,7 +96,7 @@ def render(results, nhc_status=""):
 
 
 def check_repo(repo, allow_markers=None):
-    """Run all repo checks G1-G7. Returns list of Finding."""
+    """Run all repo checks G1-G8. Returns list of Finding."""
     # Convert allow_markers to relative paths (from repo root) for comparison with git grep output
     # Use realpath to handle macOS /private symlinks
     repo_real = os.path.realpath(repo)
@@ -133,6 +133,9 @@ def check_repo(repo, allow_markers=None):
 
     # G7: remote URL embeds credentials
     findings.extend(_g7_remote_credentials(repo, repo))
+
+    # G8: branches already merged into the default branch (a reap that did not run)
+    findings.extend(_g8_merged_leftovers(repo, repo))
 
     return findings
 
@@ -374,6 +377,104 @@ def _g7_remote_credentials(repo, repo_path):
     # Check for credentials in URL: https://user:token@host
     if re.match(r'^https?://[^/@\s]+:[^/@\s]+@', url):
         findings.append(Finding("FAIL", "G7", "remote URL embeds credentials (value hidden)", repo_path))
+    return findings
+
+
+_G8_SEEN = set()  # canonical repos already checked: worktrees of one repo share its branches
+
+
+def _rtc_policy(canonical):
+    """(reap, default_branch, problems) from run-to-completion's ship config, when present.
+
+    Soft dependency: no rtc config files means the defaults (reap on). An rtc-ship.json that
+    exists but does not parse is reported, never silently treated as absent.
+    """
+    problems = []
+
+    def load(path):
+        if not path or not os.path.isfile(path):
+            return {}
+        try:
+            with open(path) as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            problems.append(path)
+            return {}
+
+    repo_cfg = load(os.path.join(canonical, "rtc-ship.json"))
+    tpl_path = os.environ.get("RTC_DEFAULTS_FILE") or os.path.expanduser(
+        "~/.claude/plugins/data/run-to-completion/defaults.json")
+    tpl = {} if repo_cfg.get("extends") is False else load(tpl_path)
+    reap = repo_cfg["reap"] if "reap" in repo_cfg else tpl.get("reap", True)
+    return reap is not False, repo_cfg.get("default_branch"), problems
+
+
+def _g8_merged_leftovers(repo, repo_path):
+    """G8: local branches whose work is already on origin/<default> — usually a skipped reap."""
+    rc, common = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if rc != 0 or not common:
+        return []
+    canonical = os.path.dirname(common.rstrip("/"))
+    if canonical in _G8_SEEN:
+        return []
+    _G8_SEEN.add(canonical)
+
+    reap, default, problems = _rtc_policy(canonical)
+    findings = [Finding("WARN", "G8", f"rtc policy unreadable: {p}", canonical) for p in problems]
+    if not reap:
+        return findings + [Finding("PASS", "G8", "reap:false — leftovers kept by policy", canonical)]
+
+    if not default:
+        rc, head = _git(canonical, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+        default = head.split("/", 1)[1] if rc == 0 and "/" in head else None
+    if not default:
+        for name in ("main", "master"):
+            if _git(canonical, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{name}")[0] == 0:
+                default = name
+                break
+    if not default:
+        return findings  # no default branch to measure against: nothing to claim
+    upstream = f"origin/{default}"
+
+    # branch -> path of the worktree it is checked out in; the canonical checkout's own branch is
+    # never a leftover (it is where the user stands).
+    rc, porcelain = _git(canonical, "worktree", "list", "--porcelain")
+    checked_out, wt = {}, None
+    for line in porcelain.splitlines():
+        if line.startswith("worktree "):
+            wt = line[len("worktree "):]
+        elif line.startswith("branch refs/heads/"):
+            checked_out[line[len("branch refs/heads/"):]] = wt
+    canon_real = os.path.realpath(canonical)
+
+    rc, out = _git(canonical, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+    leftovers = 0
+    for b in out.splitlines():
+        if not b or b == default:
+            continue
+        path = checked_out.get(b)
+        if path and os.path.realpath(path) == canon_real:
+            continue
+        if _git(canonical, "merge-base", "--is-ancestor", b, upstream)[0] != 0:
+            continue
+        # A branch created and never worked on also sits on the default branch's history: its
+        # reflog is the single "Created from" entry. That is a fresh start, not a leftover.
+        rc, log = _git(canonical, "reflog", "show", "--format=%gs", f"refs/heads/{b}")
+        entries = log.splitlines() if rc == 0 else []
+        if len(entries) == 1 and entries[0].startswith("branch: Created from"):
+            continue
+        prune = f"git -C {canonical} branch -d {b}"
+        if path:
+            prune = f"git -C {canonical} worktree remove {path} && {prune}"
+        if _git(canonical, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}")[0] == 0:
+            prune += f" && git -C {canonical} push origin --delete {b}"
+        findings.append(Finding("WARN", "G8",
+                                f"redundant leftover: {b} merged into {upstream} — prune? {prune}",
+                                canonical))
+        leftovers += 1
+    if not leftovers and not problems:
+        findings.append(Finding("PASS", "G8", "no merged leftovers", canonical))
     return findings
 
 
