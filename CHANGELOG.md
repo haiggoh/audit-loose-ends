@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.0] — 2026-12-11 — the wrap flags merged leftovers
+
+### Added
+- **verify-state G8: a branch already merged into the default branch is a redundant leftover.**
+  Usually a ship's reap did not run. Each one is a WARN with its prune line: the worktree first if
+  the branch is still checked out in one, then the local branch, then the origin branch when it
+  exists. Not flagged: the default branch, the branch the canonical checkout stands on, unmerged
+  branches, and fresh branches that never got a commit. run-to-completion's `"reap": false` keeps
+  leftovers quietly: the repo's `rtc-ship.json` first, then the user template (unless
+  `"extends": false`). A malformed `rtc-ship.json` is reported, never ignored. The default branch
+  comes from `rtc-ship.json` `default_branch`, then `origin/HEAD`, then `origin/main` / `origin/master`.
+  G8 only reads (no fetch, no writes) and runs once per repo, however many of its worktrees are checked.
+- verify-state's output now carries its own instructions: relay the VERDICT line verbatim, and
+  for G8 leftovers, ask the user before pruning and never report them as clean.
+
+### Fixed
+- **The wrap now actually runs verify-state.** The 0.9.0 notes said the wrap relays its
+  `VERDICT:` line, but no SKILL.md ever called it. Step 7 now runs
+  `verify-state.py --from-scan`. Found 2026-12-11, when a wrap called 4 merged worktrees and
+  8 branches "clean".
+
 ## [0.14.0] — 2026-12-10 — obs 0102/0165/0183/0214/0215/0235: lessons classifier hardening + unread-background digest + fork map + --fail-on-hit
 
 ### Changed — six wave-6 observations in audit-scan.py / redact-secret.py

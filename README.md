@@ -57,6 +57,7 @@ scripts/verify-state.py --transcript /path/to/session.jsonl --repo /tmp  # expli
 | G5 | version agreement: plugin.json, VERSION, CHANGELOG top heading | FAIL on mismatch |
 | G6 | newest local v* tag at HEAD-ancestry has pushed tag + GitHub release | WARN (missing release) · UNKNOWN (gh unavailable) |
 | G7 | remote URL embeds credentials (`https://user:token@`) | FAIL, value never printed |
+| G8 | a local branch already merged into `origin/<default>` (usually a reap that did not run), with its prune line — the wrap asks the user before pruning; honors run-to-completion's `"reap": false` (repo, then template) | WARN · PASS when none or kept by policy |
 | T1 | transcript: a test command whose LAST run exited ≠0, was killed, or timed out | FAIL — "tests not shown green" |
 | H1 | (no-hidden-changes) transcript ran `git add -A`/`--all`/`commit -a` | WARN |
 | H2 | (no-hidden-changes) transcript wrote under `~/.claude/plugins/cache/` | FAIL |
