@@ -409,6 +409,10 @@ grep -q "branch -d topic && git -C .* push origin --delete topic" /tmp/g8a.out
 check "$?" "0" "G8: its prune line deletes the local, then the origin branch"
 n=$(grep -c "leftover: master" /tmp/g8a.out)
 check "$n" "0" "G8: the default branch itself is never flagged"
+grep -q "G8 leftovers are redundant: list them to the user and ASK before pruning — never report them as clean" /tmp/g8a.out
+check "$?" "0" "G8: the output tells the wrap to ask, never to call them clean"
+grep -q "relay the VERDICT line below verbatim" /tmp/g8a.out
+check "$?" "0" "the output tells the wrap to relay the VERDICT line verbatim"
 
 { read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
 git -C "$R" worktree add -q "$T/wt" -b topic2
@@ -429,6 +433,8 @@ n=$(grep -c "fresh" /tmp/g8c.out)
 check "$n" "0" "G8: a fresh branch that never got a commit is not a leftover"
 grep -q "PASS G8 no merged leftovers" /tmp/g8c.out
 check "$?" "0" "G8: a repo without leftovers passes"
+n=$(grep -c "ASK before pruning" /tmp/g8c.out)
+check "$n" "0" "G8: no ask-hint when there is nothing to ask about"
 
 { read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
 merged_topic "$R" topic

@@ -92,6 +92,11 @@ has "R6 sendoff reads the clock, never guesses"   'read the clock'
 has "R7 STE-inspired style rule"                  'Simplified Technical English'
 has "R9 a deferred planned step is Open, not Next" 'already discussed, planned or deferred'
 has "R10 handing off an item names the session"   'name that session'
+# verify-state.py shipped in 0.9.0 and the CHANGELOG said the wrap runs it, but no SKILL.md ever
+# did (found 2026-12-11) — pin the call itself. What to do with its findings (relay the VERDICT,
+# ask about G8 leftovers) is printed by verify-state.py, pinned in tests/test_verify_state.sh:
+# the skill is at its 1500-word budget, and the tool's output is what the wrap reads then.
+has "R11 the wrap runs verify-state on the scanned repos" '"$CLAUDE_PLUGIN_ROOT/scripts/verify-state.py" --from-scan'
 HARVEST="$HERE/../skills/harvest-lessons/SKILL.md"
 grep -qF '| Candidate | Verdict | Where |' "$HARVEST"; check $? "R8 harvest report is one table"
 grep -qF 'Simplified Technical English' "$HARVEST";   check $? "R8 harvest report follows the style rule"

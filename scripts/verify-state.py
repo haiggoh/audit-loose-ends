@@ -91,6 +91,11 @@ def render(results, nhc_status=""):
     else:
         verdict = f"VERDICT: NOT CLEAN — {fail_count} FAIL, {warn_count} WARN, {unknown_count} UNKNOWN"
 
+    # The wrap reads this output, not a reference: the instructions for acting on it live here.
+    if any(f.check_id == "G8" and f.level == "WARN" and "leftover" in f.message for f in results):
+        lines.append("  G8 leftovers are redundant: list them to the user and ASK before pruning"
+                     " — never report them as clean")
+    lines.append("  (relay the VERDICT line below verbatim)")
     lines.append(verdict)
     return "\n".join(lines)
 

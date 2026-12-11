@@ -98,9 +98,10 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    Residual-scope check: if an item's remainder is a subset of a sibling's full scope, close it with
    its outcome and transfer priority. `scripts/waypoint-reconcile.py` does this deterministically
    when waypoints is installed.
-7. **Repos touched this session**: committed and clean? Run the shipped secret scanner — never a
-   hand-rolled grep — on the files you touched:
+7. **Repos touched this session**: committed and clean? Run the shipped secret scanner (never a
+   hand-rolled grep) on the files you touched:
    ```sh
+   "$CLAUDE_PLUGIN_ROOT/scripts/verify-state.py" --from-scan
    "$CLAUDE_PLUGIN_ROOT/scripts/verify-paths.sh" --null
    "$CLAUDE_PLUGIN_ROOT/scripts/redact-secret.py" --scan-only --require --fail-on-hit FILE... && git add -- <paths> && git commit
    ```

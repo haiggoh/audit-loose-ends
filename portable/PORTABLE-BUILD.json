@@ -181,9 +181,9 @@
     "scripts/observation-log.py": "4e05ca2026ca619086a7f7cc76eb0a6d63020d517f58c4fb24ea9f79043e532e",
     "scripts/redact-secret.py": "f43b97387478d90b33cf5b719aa24ff4f05f8be994a5f089fd9b0d744c7c2e9a",
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
-    "scripts/verify-state.py": "ec3cc3848714921919a6fd699406205374bfc3afda17d958c8d12dde13cdf52e",
+    "scripts/verify-state.py": "27cc218ac31a666110ffce3d9ab2b1d41551b67a604e5e4755a88bda0b0530ae",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
-    "skills/audit-loose-ends/SKILL.md": "51c8873102e3b4fdaeaa32384aaab10fafac72a353a7c27983c86b3e6aad2980",
+    "skills/audit-loose-ends/SKILL.md": "f809d5c175ca61f5c8c0b0d84f9bea309aeb82b063b99963e1d85a61fee3be32",
     "skills/harvest-lessons/SKILL.md": "ab51ec2ed50a9ae5f67830853843d43eff6296249b5b30b6e83893a8e698bb1d",
     "tests/fixtures/lessons-corpus.txt": "30a90665e7345b73b88d95bdd18d1d6aa6c4dd745d5fae4d93522f0713e87a00",
     "tests/fixtures/lessons-scenarios/correction--answer-note.jsonl": "cd22629cabb366dc7d6c6a266b12a68c3717f80878534522cb92023ca65a1d21",
@@ -193,7 +193,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "62d7d0bfcdb6567dcb120b1d393937b8f83b7f5d",
+  "source_commit": "93edbc4ccf7a14fcfe9782b912f2593084fa3f38",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }
