@@ -548,6 +548,30 @@ n=$(git -C "$R" for-each-ref refs/heads/topic | wc -l | tr -d ' ')
 check "$n" "0" "G8 0.15.1: the executed prune line really deleted the local branch"
 rm -rf "$T"
 
+# 0.15.1 (QC gap): the worktree-remove half of the prune line, with a space in BOTH paths.
+T=$(mktemp -d); R="$T/my repo"; REMOTE="$T/remote.git"
+mkdir -p "$R" "$REMOTE"
+git -C "$R" init -q
+git -C "$R" config user.email test@test; git -C "$R" config user.name Test
+git -C "$R" remote add origin "$REMOTE"
+git init --bare -q "$REMOTE"
+echo init > "$R/init.txt"; git -C "$R" add init.txt; git -C "$R" commit -q -m init
+git -C "$R" push -q origin master 2>/dev/null
+git -C "$R" worktree add -q "$T/my wt" -b topic
+echo t > "$T/my wt/t.txt"; git -C "$T/my wt" add t.txt; git -C "$T/my wt" commit -q -m t
+git -C "$T/my wt" push -q origin topic 2>/dev/null
+git -C "$R" merge -q --ff-only topic; git -C "$R" push -q origin master 2>/dev/null
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8p.out 2>&1
+R_REAL=$(realpath "$R"); WT_REAL=$(realpath "$T/my wt")
+grep -qF "worktree remove '$WT_REAL' && git -C '$R_REAL' branch -d topic" /tmp/g8p.out
+check "$?" "0" "G8 0.15.1: a worktree path with a space is shlex-quoted in the prune line"
+prune=$(grep "leftover: topic" /tmp/g8p.out | sed 's/.*prune? //')
+bash -c "$prune" > /tmp/g8p-prune.out 2>&1
+check "$?" "0" "G8 0.15.1: prune line with spaces in repo AND worktree path executes as-is"
+n=$(git -C "$R" for-each-ref refs/heads/topic | wc -l | tr -d ' ')
+check "$n" "0" "G8 0.15.1: the executed prune removed the worktree and the branch"
+rm -rf "$T"
+
 # The relay hint is the line right before the VERDICT line.
 prev=$(grep -B1 "^VERDICT:" /tmp/g8a.out | head -1)
 check "$prev" "  (relay the VERDICT line below verbatim)" "the relay hint sits directly above the VERDICT line"

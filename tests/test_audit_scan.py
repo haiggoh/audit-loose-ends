@@ -1824,7 +1824,15 @@ def test_obs0165_bash_line_numbered_denial_is_not_guard_block():
     ])
     got = A._extract_lesson_candidates(A.Scan(p).run())
     assert "guard-block" not in {c["type"] for c in got}
-    assert A._SHELL_EXEC_DENIAL.search("bash: line 3: ./run.sh: Permission denied")
+    # any line number, not just the planted 3 (QC 2026-12-11: a (?:line 3: )? mutant
+    # would stay green on a single hardcoded number)
+    for n in (3, 17, 240):
+        assert A._SHELL_EXEC_DENIAL.search(f"bash: line {n}: ./run.sh: Permission denied"), n
+    # end-to-end: the planted silent scenario must fire in --self-test with no miss
+    r = subprocess.run([sys.executable, SCRIPT, "--self-test"],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and "bash-line-denied" not in (r.stdout + r.stderr), \
+        (r.stdout + r.stderr)[-300:]
 
 
 for _fn in (test_obs0214_unread_background_results, test_obs0183_forks_detected_by_shared_uuids,
