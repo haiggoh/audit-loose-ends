@@ -402,7 +402,11 @@ NO_TPL=$(mktemp -d)/defaults.json
 
 { read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
 merged_topic "$R" topic
+# read-only proof on a leftover git WOULD let us delete (not checked out anywhere)
+before=$(git -C "$R" for-each-ref; git -C "$R" worktree list --porcelain)
 RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8a.out 2>&1
+after=$(git -C "$R" for-each-ref; git -C "$R" worktree list --porcelain)
+check "$([ "$before" = "$after" ] && echo same || echo changed)" "same" "G8: a deletable leftover is reported, never deleted (read-only)"
 grep -q "WARN G8 redundant leftover: topic merged into origin/master" /tmp/g8a.out
 check "$?" "0" "G8: a merged branch is flagged as a redundant leftover"
 grep -q "branch -d topic && git -C .* push origin --delete topic" /tmp/g8a.out
@@ -463,6 +467,68 @@ echo '{' > "$R/rtc-ship.json"
 RTC_DEFAULTS_FILE="$TPL" $SCRIPT --repo "$R" > /tmp/g8h.out 2>&1
 grep -q "WARN G8 rtc policy unreadable: .*rtc-ship.json" /tmp/g8h.out
 check "$?" "0" "G8: a malformed rtc-ship.json is reported, never silently ignored"
+n=$(grep -c "ASK before pruning" /tmp/g8h.out)
+check "$n" "0" "G8: an unreadable-policy WARN is not a leftover, so no ask-hint"
+
+# M2 QC (gemini-3.8-flash) gaps.
+# The branch the canonical checkout stands on is never a leftover, merged or not; an unmerged
+# branch is never one either.
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+merged_topic "$R" topic
+git -C "$R" checkout -q -b wip; echo w > "$R/w.txt"; git -C "$R" add w.txt; git -C "$R" commit -q -m wip
+git -C "$R" checkout -q topic
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8i.out 2>&1
+n=$(grep -c "leftover: topic" /tmp/g8i.out)
+check "$n" "0" "G8: the branch the canonical checkout stands on is never flagged"
+n=$(grep -c "leftover: wip" /tmp/g8i.out)
+check "$n" "0" "G8: an unmerged branch is never flagged"
+
+# Merged but never pushed: no origin branch, so no push part.
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+git -C "$R" checkout -q -b loc; echo l > "$R/l.txt"; git -C "$R" add l.txt; git -C "$R" commit -q -m loc
+git -C "$R" checkout -q master; git -C "$R" merge -q --ff-only loc; git -C "$R" push -q origin master 2>/dev/null
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8j.out 2>&1
+grep -q "WARN G8 redundant leftover: loc" /tmp/g8j.out
+check "$?" "0" "G8: a merged branch that was never pushed is still a leftover"
+n=$(grep "leftover: loc" /tmp/g8j.out | grep -c "push origin --delete")
+check "$n" "0" "G8: and its prune line has no push part"
+
+# Default-branch resolution: origin/HEAD (pointed at a name the fallbacks would never pick), then
+# rtc-ship.json default_branch over it, then a repo with no default at all says nothing.
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+merged_topic "$R" topic
+git -C "$R" push -q origin master:trunk 2>/dev/null
+git -C "$R" remote set-head origin trunk
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8k.out 2>&1
+grep -q "leftover: topic merged into origin/trunk" /tmp/g8k.out
+check "$?" "0" "G8: origin/HEAD names the default branch"
+git -C "$R" push -q origin master:release 2>/dev/null
+echo '{"default_branch": "release"}' > "$R/rtc-ship.json"
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8l.out 2>&1
+grep -q "leftover: topic merged into origin/release" /tmp/g8l.out
+check "$?" "0" "G8: rtc-ship.json default_branch wins over origin/HEAD"
+T2=$(mktemp -d); git -C "$T2" init -q; git -C "$T2" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$T2" > /tmp/g8m.out 2>&1
+n=$(grep -c "G8\|Traceback" /tmp/g8m.out)
+check "$n" "0" "G8: a repo with no default branch on origin gets no G8 line and no crash"
+rm -rf "$T2"
+
+# Several worktree paths of one repo: one G8 report, not one per path. And G8 only READS.
+{ read -r R; read -r REMOTE; read -r T; } < <(make_repo_with_remote)
+git -C "$R" worktree add -q "$T/wt" -b topic3
+echo t3 > "$T/wt/t3.txt"; git -C "$T/wt" add t3.txt; git -C "$T/wt" commit -q -m t3
+git -C "$T/wt" push -q origin topic3 2>/dev/null
+git -C "$R" merge -q --ff-only topic3; git -C "$R" push -q origin master 2>/dev/null
+before=$(git -C "$R" for-each-ref; git -C "$R" worktree list --porcelain)
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" --repo "$T/wt" > /tmp/g8n.out 2>&1
+after=$(git -C "$R" for-each-ref; git -C "$R" worktree list --porcelain)
+n=$(grep -c "leftover: topic3" /tmp/g8n.out)
+check "$n" "1" "G8: two worktree paths of one repo give ONE leftover report"
+check "$([ "$before" = "$after" ] && echo same || echo changed)" "same" "G8: refs and worktrees are untouched (read-only)"
+
+# The relay hint is the line right before the VERDICT line.
+prev=$(grep -B1 "^VERDICT:" /tmp/g8a.out | head -1)
+check "$prev" "  (relay the VERDICT line below verbatim)" "the relay hint sits directly above the VERDICT line"
 
 n=$(grep -c getcwd "$NOISE" 2>/dev/null || true)
 check "$n" "0" "no getcwd shell-init noise (a test must not delete its own cwd)"
