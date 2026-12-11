@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1] — 2026-12-11 — lessons budget excludes queued prompts; self-test gains the numbered bash denial; G8 prune lines are shlex-quoted
+
+### Fixed
+- audit-scan `--lessons`: the final budget line's total (x1.5K) now excludes `queued-prompt` records, which are bucketed separately (obs 0102 follow-up, 2026-12-10 QC finding). Pinned by `test_budget_line_excludes_queued_prompt`.
+- audit-scan classifier: the numbered shell exec-denial `bash: line N: <script>: Permission denied` is excluded from `guard-block` like the other shell-exec shapes; new `silent--guard-block--bash-line-denied.jsonl` scenario raises the `--self-test` fired count 39 → 40.
+- verify-state G8: prune commands now shlex-quote the repo path, worktree path and branch names, so a path containing a space pastes and executes as-is (peer review 2026-12-11, user decision recorded in session d77af606). Pinned by the g8o case in `tests/test_verify_state.sh` (quoted output, executed prune line, branch really deleted).
+
 ## [0.15.0] — 2026-12-11 — the wrap flags merged leftovers
 
 ### Added

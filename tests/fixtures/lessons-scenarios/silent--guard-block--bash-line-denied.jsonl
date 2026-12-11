@@ -1,0 +1,3 @@
+#!lessons-scenario silent--guard-block--bash-line-denied -- 0.15.1: the numbered bash exec-denial ("bash: line N: <script>: Permission denied") is the SHELL's own error, not a guard block; the guard-block class must stay SILENT on this record.
+{"type": "assistant", "timestamp": "2026-12-11T04:05:00Z", "sessionId": "scen", "message": {"content": [{"type": "tool_use", "id": "tu_b1", "name": "Bash", "input": {"command": "bash ./scripts/run.sh"}}]}}
+{"type": "user", "timestamp": "2026-12-11T04:05:01Z", "sessionId": "scen", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu_b1", "is_error": true, "content": "bash: line 3: ./scripts/run.sh: Permission denied"}]}}

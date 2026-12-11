@@ -10,6 +10,7 @@ import collections
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from collections import namedtuple
@@ -469,11 +470,13 @@ def _g8_merged_leftovers(repo, repo_path):
         entries = log.splitlines() if rc == 0 else []
         if len(entries) == 1 and entries[0].startswith("branch: Created from"):
             continue
-        prune = f"git -C {canonical} branch -d {b}"
+        # 0.15.1: the printed prune line must be paste-able as-is — shlex-quote every
+        # path/branch (a space in the repo path otherwise breaks the pasted command).
+        prune = f"git -C {shlex.quote(canonical)} branch -d {shlex.quote(b)}"
         if path:
-            prune = f"git -C {canonical} worktree remove {path} && {prune}"
+            prune = f"git -C {shlex.quote(canonical)} worktree remove {shlex.quote(path)} && {prune}"
         if _git(canonical, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}")[0] == 0:
-            prune += f" && git -C {canonical} push origin --delete {b}"
+            prune += f" && git -C {shlex.quote(canonical)} push origin --delete {shlex.quote(b)}"
         findings.append(Finding("WARN", "G8",
                                 f"redundant leftover: {b} merged into {upstream} — prune? {prune}",
                                 canonical))

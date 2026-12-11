@@ -1790,9 +1790,48 @@ def test_obs0215_fail_on_hit_exits_1_on_hits():
     assert r_clean.returncode == 0, r_clean.stdout + r_clean.stderr
 
 
+def _uprompt(text, n):
+    return {"type": "user", "timestamp": f"2026-12-11T04:00:{n:02d}Z", "sessionId": "bq",
+            "message": {"content": [{"type": "text", "text": text}]}}
+
+
+def _qprompt(text, n):
+    return {"type": "queue-operation", "operation": "enqueue",
+            "timestamp": f"2026-12-11T04:01:{n:02d}Z", "sessionId": "bq", "content": text}
+
+
+def test_budget_line_excludes_queued_prompt():
+    # 0.15.1 QC: queued-prompt records are bucketed separately (obs 0102), so the final
+    # budget line's total (x1.5K) must exclude them: 4 real + 2 queued -> "4 ... ~6K".
+    recs = ([_uprompt(f"no, that's wrong, use flag {c}", i) for i, c in enumerate("ABCD")]
+            + [_qprompt(f"no, that's wrong, use queued {c}", i) for i, c in enumerate("XY")])
+    out = run_lessons(recs)
+    line = [ln for ln in out.splitlines() if "budgeted" in ln]
+    assert len(line) == 1 and line[0].startswith("4 lesson candidates found") \
+        and "~6K budgeted" in line[0], out[-400:]
+
+
+def test_obs0165_bash_line_numbered_denial_is_not_guard_block():
+    # 0.15.1 QC: "bash: line N: <script>: Permission denied" is the shell's own exec error,
+    # not a guard block — the _SHELL_EXEC_DENIAL exclusion must cover the numbered form.
+    d = tempfile.mkdtemp()
+    p = _write(os.path.join(d, "s.jsonl"), [
+        {"type": "assistant", "uuid": "a1", "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "bash run.sh"}}]}},
+        {"type": "user", "uuid": "a2", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": True,
+             "content": "bash: line 3: ./run.sh: Permission denied"}]}},
+    ])
+    got = A._extract_lesson_candidates(A.Scan(p).run())
+    assert "guard-block" not in {c["type"] for c in got}
+    assert A._SHELL_EXEC_DENIAL.search("bash: line 3: ./run.sh: Permission denied")
+
+
 for _fn in (test_obs0214_unread_background_results, test_obs0183_forks_detected_by_shared_uuids,
             test_obs0165_exec_denial_is_not_guard_block, test_obs0102_queued_command_is_not_a_correction,
-            test_obs0215_fail_on_hit_exits_1_on_hits):
+            test_obs0215_fail_on_hit_exits_1_on_hits,
+            test_budget_line_excludes_queued_prompt,
+            test_obs0165_bash_line_numbered_denial_is_not_guard_block):
     try:
         _fn()
         print("  PASS:", _fn.__name__)

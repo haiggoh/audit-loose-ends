@@ -526,6 +526,28 @@ n=$(grep -c "leftover: topic3" /tmp/g8n.out)
 check "$n" "1" "G8: two worktree paths of one repo give ONE leftover report"
 check "$([ "$before" = "$after" ] && echo same || echo changed)" "same" "G8: refs and worktrees are untouched (read-only)"
 
+# 0.15.1 (peer review, user decision in d77af606): a repo path WITH A SPACE must print a
+# prune line that executes as-is — shlex-quoted, not interpolated bare.
+T=$(mktemp -d); R="$T/my repo"; REMOTE="$T/remote.git"
+mkdir -p "$R" "$REMOTE"
+git -C "$R" init -q
+git -C "$R" config user.email test@test; git -C "$R" config user.name Test
+git -C "$R" remote add origin "$REMOTE"
+git init --bare -q "$REMOTE"
+echo init > "$R/init.txt"; git -C "$R" add init.txt; git -C "$R" commit -q -m init
+git -C "$R" push -q origin master 2>/dev/null
+merged_topic "$R" topic
+RTC_DEFAULTS_FILE="$NO_TPL" $SCRIPT --repo "$R" > /tmp/g8o.out 2>&1
+R_REAL=$(realpath "$R")   # git's --path-format=absolute resolves /var -> /private/var
+grep -qF "git -C '$R_REAL' branch -d topic && git -C '$R_REAL' push origin --delete topic" /tmp/g8o.out
+check "$?" "0" "G8 0.15.1: a repo path with a space is printed shlex-quoted in the prune line"
+prune=$(grep "leftover: topic" /tmp/g8o.out | sed 's/.*prune? //')
+bash -c "$prune" > /tmp/g8o-prune.out 2>&1
+check "$?" "0" "G8 0.15.1: the printed prune line executes as-is (space in path)"
+n=$(git -C "$R" for-each-ref refs/heads/topic | wc -l | tr -d ' ')
+check "$n" "0" "G8 0.15.1: the executed prune line really deleted the local branch"
+rm -rf "$T"
+
 # The relay hint is the line right before the VERDICT line.
 prev=$(grep -B1 "^VERDICT:" /tmp/g8a.out | head -1)
 check "$prev" "  (relay the VERDICT line below verbatim)" "the relay hint sits directly above the VERDICT line"

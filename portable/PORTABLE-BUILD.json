@@ -175,13 +175,13 @@
     ".claude-plugin/plugin.json": "99f5ab4e0505e15217e8d66e6b3d21cec06a91aeb0075f6def8bab068a1e44bc",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "fd303cf7e2b4eb7cf0f9f17e71c8502382fc1cec7e5742138f3b809e477758f9",
-    "scripts/audit-scan.py": "242b1f146a891d3e0a327337b155b0f0ede474e5e1c71a3b90b68fdd085174f6",
+    "scripts/audit-scan.py": "59d42b293f38dd40d232debd9a4f12d01685968ebb30d6deaf5375f10e229470",
     "scripts/memory-index-audit.py": "ab24846b95c1a51dd4dbf00a60d9e6ffa4003dbf42189f6c6530b0798c30a11a",
     "scripts/memory-index-reviewed.txt": "1ddc10ba369ed50c6547634b6baf9bdbf131dc4c2293c4dc680b5dda3b117734",
     "scripts/observation-log.py": "4e05ca2026ca619086a7f7cc76eb0a6d63020d517f58c4fb24ea9f79043e532e",
     "scripts/redact-secret.py": "f43b97387478d90b33cf5b719aa24ff4f05f8be994a5f089fd9b0d744c7c2e9a",
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
-    "scripts/verify-state.py": "27cc218ac31a666110ffce3d9ab2b1d41551b67a604e5e4755a88bda0b0530ae",
+    "scripts/verify-state.py": "37f07be7e5c2dd69a0c840a0897f77f614add62a021bd8e19f20da667b2f20fb",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
     "skills/audit-loose-ends/SKILL.md": "f809d5c175ca61f5c8c0b0d84f9bea309aeb82b063b99963e1d85a61fee3be32",
     "skills/harvest-lessons/SKILL.md": "ab51ec2ed50a9ae5f67830853843d43eff6296249b5b30b6e83893a8e698bb1d",
@@ -193,7 +193,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "d90863db7cbe17eff6a1f12204a7654c1a435fbb",
+  "source_commit": "931943a8944f408ea93e6c3569945a2926ce9ff2",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }

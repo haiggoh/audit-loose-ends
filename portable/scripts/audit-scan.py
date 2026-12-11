@@ -1368,7 +1368,7 @@ _LESSON_GUARD_BLOCK = re.compile(r"PreToolUse\b|hook error|\bBLOCKED\b|permissio
                                  r"|denied by (?:rule|hook)|watch-your-step:", re.I)
 # obs 0165: the shell's own exec-permission error shares "permission denied" with real guard
 # blocks, but no guard was involved (missing exec bit, exit 126) — exclude those shapes.
-_SHELL_EXEC_DENIAL = re.compile(r"\(eval\):\d+:\s*permission denied:|bash: [^:\n]*:\s*Permission denied"
+_SHELL_EXEC_DENIAL = re.compile(r"\(eval\):\d+:\s*permission denied:|bash: (?:line \d+: )?[^:\n]*:\s*Permission denied"
                                 r"|Exit code 126\b", re.I)
 
 # User prompt patterns that signal a correction/redirect
@@ -2142,6 +2142,7 @@ def lessons(paths):
     c_queued = sum(1 for c in all_candidates if c.get("category") == "queued-prompt")
     c_corr -= c_queued   # obs 0102: queued prompts are a separate bucket, not corrections
     total = len(all_candidates)
+    budget_total = total - c_queued   # 0.15.1: queued prompts are bucketed, not budgeted (x1.5K)
 
     # 0.13.6 (obs 0083/0050): a class zero is only a finding when the self-test corpus can
     # fire that class — otherwise the honest answer is UNKNOWN, not 0.
@@ -2182,7 +2183,7 @@ def lessons(paths):
 
     # Final line for the main skill
     if total > 0:
-        print(f"\n{total} lesson candidates found ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('guard-block', c_guard)} guard-blocks) — run harvest-lessons? (~{total * 1.5:.0f}K budgeted)")
+        print(f"\n{budget_total} lesson candidates found ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('guard-block', c_guard)} guard-blocks) — run harvest-lessons? (~{budget_total * 1.5:.0f}K budgeted)")
 
     # 0.13.13 (Task 6): RECALL GAP under a GAPS header — the session wrote lesson-shaped
     # durable records but the scanner found nothing near them.
