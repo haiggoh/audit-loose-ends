@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.2] — 2026-12-12 — base floor declared: shell_floor 3.2 with door tests pinning the nudge hook at the base floor
+
+### Added — dependency floor declaration (floor-rollout plan, Task 7 READY instance)
+
+- The plugin's one door, the SessionStart hook `hooks/nudge.sh`, is pure bash and already
+  probed WORKS at the base floor (untouched Mac: `/bin/sh`, `/bin/bash` 3.2, no CLT). The
+  floor is now declared, not assumed: `rtc-ship.json` sets `shell_floor` 3.2 with
+  `tests/test_doors.sh` (floor-sandbox probe asserting WORKS/REASON for the hook) as the
+  floor test command.
+- README gains "Requirements and floor". No code change — the hook was already 3.2-safe;
+  the release makes the guarantee a tested, gated one.
+
 ## [0.15.1] — 2026-12-11 — lessons budget excludes queued prompts; self-test gains the numbered bash denial; G8 prune lines are shlex-quoted
 
 ### Fixed

@@ -210,6 +210,21 @@ Everything replaced is copied to `~/.claude/backups/audit-loose-ends-link-<times
 with its mode preserved. A plain file this plugin did not write is **refused** rather
 than overwritten unless you pass `--force`.
 
+## Requirements and floor
+
+Base floor = an untouched Mac: `/bin/sh`, `/bin/bash` 3.2, **no** Command Line Tools, no
+Homebrew. The plugin's one door is the SessionStart hook `hooks/nudge.sh` — pure bash,
+3.2-compatible, no runtime dependency on jq or python — and it probes WORKS at the base floor:
+
+| door | base-floor verdict | root-free route |
+|---|---|---|
+| SessionStart hook (`hooks/nudge.sh` via `bash`) | WORKS | none needed — pure sh, bash 3.2 safe |
+
+`tests/test_doors.sh` asserts WORKS/REASON for the door at the base floor
+(`floor-sandbox.sh macos --probe`). Floor declared in `rtc-ship.json`: `shell_floor` 3.2
+(door tests as the floor test command). The Python scripts under `scripts/` are skill/CLI
+tools run on demand, not session hooks.
+
 ## Optional / disabling
 
 It's a plugin — disable or uninstall via `/plugin` if you don't want the reminder.
