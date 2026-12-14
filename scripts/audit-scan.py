@@ -637,12 +637,12 @@ def find_transcripts(args):
                              f"(prefix match on the transcript filename); nothing selected")
     if getattr(args, "title", None):
         hits = [(f, t) for f in files
-                if (t := _last_custom_title(f)) and args.title in t]
+                if (t := _window_title(f)) and args.title in t]
         if not hits:
-            raise SystemExit(f"audit-scan: no transcript's last customTitle contains {args.title!r}")
+            raise SystemExit(f"audit-scan: no transcript's window title (last customTitle, else last aiTitle) contains {args.title!r}")
         if len(hits) > 1:
             for f, t in hits:
-                print(f"audit-scan: candidate {os.path.basename(f)}  customTitle={t!r}",
+                print(f"audit-scan: candidate {os.path.basename(f)}  title={t!r}",
                       file=sys.stderr)
             raise SystemExit(f"audit-scan: --title {args.title!r} matched {len(hits)} "
                              f"transcripts; narrow it or pass --session")
@@ -690,26 +690,31 @@ def _recency(f):
     return ts if ts is not None else os.path.getmtime(f)
 
 
-def _last_custom_title(f):
-    """obs 0141: the LAST customTitle record in a transcript (the launcher hook re-sets it),
-    or None. A title is matched only on that record, never on user/assistant/tool text — those
-    carry quoted titles of OTHER sessions."""
-    best = None
+def _window_title(f):
+    """obs 0141: a transcript's WINDOW title = its LAST customTitle record (the launcher hook
+    re-sets it) when that is non-empty, else its LAST aiTitle record (sessions never given a
+    custom title; 0.16.1 dogfood: a paid session had 189 aiTitle and 0 customTitle records),
+    else None. Only those records are read, never user/assistant/tool text, which quotes
+    OTHER sessions' titles. A cleared ("") last customTitle never revives an older one."""
+    custom, ai = None, None
     try:
         with open(f, encoding="utf-8", errors="replace") as fh:
             for line in fh:
-                if "customTitle" not in line:
+                if "customTitle" not in line and "aiTitle" not in line:
                     continue
                 try:
                     rec = json.loads(line)
                 except (ValueError, TypeError):
                     continue
-                t = rec.get("customTitle") if isinstance(rec, dict) else None
-                if isinstance(t, str):
-                    best = t   # "" = title cleared: the LAST record still wins (QC 2026-12-14)
+                if not isinstance(rec, dict):
+                    continue
+                if isinstance(rec.get("customTitle"), str):
+                    custom = rec["customTitle"]   # "" = cleared: the LAST record still wins
+                if isinstance(rec.get("aiTitle"), str):
+                    ai = rec["aiTitle"]
     except OSError:
         return None
-    return best
+    return custom or ai
 
 
 def _warn_if_mtime_misleads(by_mtime, by_content):
@@ -2246,7 +2251,7 @@ def main(argv=None):
     p.add_argument("--all-projects", action="store_true")
     p.add_argument("--session", help="session id or its prefix (prefix of the transcript "
                                      "filename; a no-match exits non-zero — obs 0141)")
-    p.add_argument("--title", help="select by the LAST customTitle record of a transcript "
+    p.add_argument("--title", help="select by window title: the LAST customTitle record, else the LAST aiTitle "
                                    "(substring; one match selects, several list and fail)")
     p.add_argument("--last", type=int, default=1, metavar="N",
                    help="the N most recent transcripts by newest record timestamp, mtime when "

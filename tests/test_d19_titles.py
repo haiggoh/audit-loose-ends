@@ -37,6 +37,16 @@ def _write(sid, title=None):
 _FA = _write(_ID_A, "📡 Mistral Large 4 (Le Chonk) · 3c")
 _FB = _write(_ID_B, "🧭 waypoints work · 9z")
 _FC = _write(_ID_C)  # no title
+# 0.16.1: a session never given a custom title shows its LAST aiTitle as the window name
+_ID_E, _ID_F = "eeee5555", "ffff6666"
+_FE = str(_PROJ / f"{_ID_E}.jsonl")
+with open(_FE, "w") as _fh:
+    for _t in ("early-ai-title-sss", "late-ai-title-ttt"):
+        _fh.write(json.dumps({"type": "ai-title", "sessionId": _ID_E, "aiTitle": _t}) + "\n")
+# a custom title outranks any aiTitle, even one written after it
+_FF = _write(_ID_F, "custom-wins-uuu")
+with open(_FF, "a") as _fh:
+    _fh.write(json.dumps({"type": "ai-title", "sessionId": _ID_F, "aiTitle": "ai-loses-vvv"}) + "\n")
 # retitled session: an OLD customTitle matches, the LAST one does not -> must not select
 _ID_D = "dddd4444"
 _FD = _write(_ID_D, "retired-title-qqq")
@@ -81,6 +91,15 @@ def test_d19_session_prefix_and_title():
             raise AssertionError("a retired (non-last) customTitle must not select")
         except SystemExit as e:
             assert "no transcript" in str(e), str(e)
+        # aiTitle fallback (0.16.1): the LAST aiTitle names an un-customised window
+        assert _find(title="late-ai-title-ttt") == [_FE]
+        for gone in ("early-ai-title-sss", "ai-loses-vvv"):
+            try:
+                _find(title=gone)
+                raise AssertionError(f"{gone!r} is not the window title and must not select")
+            except SystemExit as e:
+                assert "no transcript" in str(e), str(e)
+        assert _find(title="custom-wins-uuu") == [_FF]
         # several matches: listed on stderr, non-zero
         err = io.StringIO()
         try:
