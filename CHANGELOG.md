@@ -18,6 +18,11 @@
   existing classes; the waypoints-store detector accepts the store-mutating subcommands only
   (`add edit done rm reopen triage resolve prune`), so read-only `list/show/search/config/journal`
   calls stay silent.
+- Validator hardening (out-of-family review, Gemini 3.8 Flash): a `waypoints.py <sub> --help`
+  call is a read and does not fire; an errored or blocked tool call wrote nothing and no longer
+  fires (tool_use id paired with its errored tool_result); a write and its
+  `file-history-delta` receipt count as ONE candidate; the Pitfalls branch is scoped to
+  playbook paths. Pinned by four new checks in `tests/test_audit_scan.py`.
 
 ### Changed
 

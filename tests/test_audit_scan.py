@@ -1681,6 +1681,44 @@ _out6 = run_lessons(recs)
 check("RECALL GAP" not in _out6 and "[DURABLE-WRITE]" not in _out6,
       "Task 6: a Read of a memory file is neither a lesson-shaped write nor a durable-write candidate")
 
+# 0.16.3 hardening (out-of-family validator findings): four false-positive shapes.
+def dw_rec(kind, tid, **extra):
+    return {"type": "assistant", "timestamp": "2026-12-14T20:00:00Z", "sessionId": "dw-sess",
+            "message": {"content": [{"type": "tool_use", "id": tid, "name": kind,
+                                     "input": dict(extra)}]}}
+
+def dw_result(tid, is_error=False):
+    return {"type": "user", "timestamp": "2026-12-14T20:00:01Z", "sessionId": "dw-sess",
+            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid,
+                                                     "is_error": is_error, "content": "ok"}]}}
+
+# a) an ERRORED write call wrote nothing -> no candidate
+_outa = run_lessons([dw_rec("Edit", "e1",
+                            file_path="/home/fixture/.claude/projects/p/memory/probe-memory.md",
+                            old_string="a", new_string="b"), dw_result("e1", True)])
+check("[DURABLE-WRITE]" not in _outa, "an errored Edit is not a durable write (nothing was written)")
+
+# b) waypoints.py add --help reads the CLI docs, it writes nothing
+_outb = run_lessons([dw_rec("Bash", "b1", command='waypoints.py add "t" --point "p" --help')])
+check("[DURABLE-WRITE]" not in _outb, "waypoints.py <write-subcommand> --help is not a store write")
+
+# c) a successful Edit plus its file-history-delta receipt is ONE candidate
+_outc = run_lessons([dw_rec("Edit", "e2",
+                            file_path="/home/fixture/.claude/projects/p/memory/probe-memory.md",
+                            old_string="a", new_string="DW-DELTA body"), dw_result("e2"),
+                    {"type": "file-history-delta", "trackingPath": "probe-memory.md",
+                     "backup": {"realParentDir": "/home/fixture/.claude/projects/p/memory"}}])
+check("[DURABLE-WRITE]" in _outc and "1 durable-writes" in _outc,
+      "a write and its delta receipt are one candidate, not two")
+
+# d) the Pitfalls branch is scoped to playbooks, not every markdown file
+_outd = run_lessons([dw_rec("Edit", "p1", file_path="/x/README.md",
+                            old_string="## Pitfalls", new_string="## Pitfalls\n- new")])
+check("[DURABLE-WRITE]" not in _outd, "a Pitfalls mention in a non-playbook md is not a durable write")
+_oute = run_lessons([dw_rec("Edit", "p2", file_path="/x/docs/plans/Playbook-a.md",
+                            old_string="## Pitfalls", new_string="## Pitfalls\n- new")])
+check("[DURABLE-WRITE]" in _oute, "a playbook Pitfalls edit still fires")
+
 # unit: write-line detection covers observation-log and playbook Pitfalls edits
 eq(A._lesson_shaped_write_lines.__name__, "_lesson_shaped_write_lines", "helper exists")
 with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:

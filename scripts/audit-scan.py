@@ -1690,6 +1690,8 @@ def _lesson_shaped_write_lines(path):
                         continue
                     if blk.get("name") == "Bash":   # 0.16.3: waypoints.py store writes via CLI
                         parts = str(inp.get("command") or "").split()
+                        if "--help" in parts or "-h" in parts:
+                            continue   # a help call reads the CLI, it writes nothing
                         if (len(parts) > 1 and os.path.basename(parts[0]) == "waypoints.py"
                                 and parts[1] in _WAYPOINTS_WRITE_SUBCOMMANDS):
                             out.append(n)
@@ -1698,6 +1700,7 @@ def _lesson_shaped_write_lines(path):
                     if _LESSON_WRITE_PATH.search(fp):
                         out.append(n)
                     elif (blk.get("name") == "Edit" and fp.endswith(".md")
+                          and "playbook" in fp.lower()
                           and "Pitfalls" in str(inp.get("old_string") or "")
                           + str(inp.get("new_string") or "")):
                         out.append(n)
@@ -1810,6 +1813,7 @@ def _extract_lesson_candidates(scan):
     tool_uses = {}       # tool_use_id -> (name, target, input_key)
     pending_fails = []   # {"tool","target","input_key","call_no"} — errored results awaiting a retry
     call_no = 0          # count of tool_use blocks seen so far
+    errored_ids = set()  # 0.16.3: tool_use ids whose result errored — the call wrote nothing
 
     for line_num, line in enumerate(lines, 1):
         line = line.strip()
@@ -1995,6 +1999,7 @@ def _extract_lesson_candidates(scan):
                 for blk in cont:
                     if (isinstance(blk, dict) and blk.get("type") == "tool_result"
                             and blk.get("is_error")):
+                        errored_ids.add(blk.get("tool_use_id"))
                         info = tool_uses.get(blk.get("tool_use_id"))
                         if info:
                             name, target, ikey = info
@@ -2052,36 +2057,50 @@ def _extract_lesson_candidates(scan):
                 "category": "guard-block",
             })
 
-        # 9. 0.16.3: durable-write — a write to a lesson-shaped durable surface (memory/*.md,
-    #    observation-log/*.md, a Pitfalls edit, the waypoints store) is itself a lesson
-    #    candidate. Previously these lines only fed the RECALL GAP report (session
-    #    98312927: 2 lesson-shaped writes, 0 candidates within ±50 records). Runs ONCE,
-    #    after the record loop.
-    for wline in _lesson_shaped_write_lines(scan.path):
-        excerpt, category = _lesson_write_excerpt(lines, wline)
+    # 9. 0.16.3: durable-write — a write to a lesson-shaped durable surface (memory/*.md,
+    #    observation-log/*.md, a playbook Pitfalls edit, the waypoints store) is itself a lesson
+    #    candidate. Previously these lines only fed the RECALL GAP report (session 98312927).
+    #    Three rules keep the count honest (out-of-family validator findings): an ERRED call
+    #    wrote nothing (skip its tool_use line); a file-history-delta is the write's RECEIPT
+    #    and replaces the tool_use line for the same surface (one candidate per real write);
+    #    a waypoints.py --help call is a read (handled in the detector).
+    wr = [(w, _lesson_write_info(lines, w)) for w in _lesson_shaped_write_lines(scan.path)]
+    wr = [(w, i) for w, i in wr if i]
+    delta_bases = [(w, i["base"]) for w, i in wr if i["kind"] == "delta"]
+    for w, i in wr:
+        if i["kind"] == "tool_use":
+            if errored_ids.intersection(i["ids"]):
+                continue          # the call errored or was blocked — nothing was written
+            if i["base"] and any(b == i["base"] for d, b in delta_bases if abs(d - w) <= 2):
+                continue          # the delta line is the same write's receipt — no double count
         candidates.append({
             "type": "durable-write",
-            "line": wline,
-            "excerpt": excerpt,
-            "category": category,
+            "line": w,
+            "excerpt": i["excerpt"],
+            "category": i["category"],
         })
 
     return candidates
 
 
-def _lesson_write_excerpt(lines, wline):
-    """(excerpt, category) for one lesson-shaped write line: the tool payload, or the delta
-    path. Deterministic, ≤160 chars, newlines folded."""
+def _lesson_write_info(lines, wline):
+    """{kind, excerpt, category, base, ids} for one lesson-shaped write line, or None.
+    kind is "delta" (file-history-delta receipt) or "tool_use". Deterministic, ≤160 chars."""
     try:
         d = json.loads(lines[wline - 1].strip())
     except (json.JSONDecodeError, IndexError):
-        return ("durable write", "durable")
+        return None
     if not isinstance(d, dict):
-        return ("durable write", "durable")
+        return None
     if d.get("type") == "file-history-delta":
-        return (str(d.get("trackingPath") or "")[:160], "file-delta")
+        tp = str(d.get("trackingPath") or "")
+        return {"kind": "delta", "excerpt": tp[:160], "category": "file-delta",
+                "base": os.path.basename(tp), "ids": ()}
+    ids = []
     for blk in (d.get("message") or {}).get("content") or []:
         if isinstance(blk, dict) and blk.get("type") == "tool_use":
+            if blk.get("id"):
+                ids.append(blk["id"])
             name = blk.get("name")
             inp = blk.get("input") or {}
             if not isinstance(inp, dict):
@@ -2098,10 +2117,14 @@ def _lesson_write_excerpt(lines, wline):
                     cat = "pitfalls"
                 else:
                     cat = "memory"
-                return (f"{name} {fp} {payload}"[:160].replace("\n", " ⏎ "), cat)
+                return {"kind": "tool_use",
+                        "excerpt": f"{name} {fp} {payload}"[:160].replace("\n", " ⏎ "),
+                        "category": cat, "base": os.path.basename(fp), "ids": tuple(ids)}
             if name == "Bash":
-                return (str(inp.get("command") or "")[:160].replace("\n", " ⏎ "), "waypoints")
-    return ("durable write", "durable")
+                return {"kind": "tool_use",
+                        "excerpt": str(inp.get("command") or "")[:160].replace("\n", " ⏎ "),
+                        "category": "waypoints", "base": "waypoints.json", "ids": tuple(ids)}
+    return None
 
 
 def _unread_background_results(path):
