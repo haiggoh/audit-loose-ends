@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.1] — 2026-12-14 — audit-scan --title also finds sessions named only by their AI title
+
+### Fixed
+
+- **`--title` matches the WINDOW title: the last non-empty `customTitle`, else the last
+  `aiTitle`.** 0.16.0 read `customTitle` only. Dogfooding the installed copy on real data showed
+  that a session never given a custom title (a plain paid session: 189 `aiTitle` records, 0
+  `customTitle`) could not be selected by the name its window shows. A custom title still
+  outranks any `aiTitle`, even a later one, and a cleared (`""`) custom title still never revives
+  an older one. Candidates are now listed as `title=…`. Three new mutations each turn
+  `tests/test_d19_titles.py` red on an assertion.
+
 ## [0.16.0] — 2026-12-14 — audit-scan selects a session by window title; --session is a strict prefix
 
 ### Added
