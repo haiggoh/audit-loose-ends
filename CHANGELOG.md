@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.2] — 2026-12-14 — SessionStart leak line advises rotation only for public exposure
+
+### Fixed
+
+- **The SessionStart leak line no longer recommends rotating every leaked key.** It said
+  "recommend rotation" unconditionally, so a key seen only in a local transcript, or by the
+  inference gateway the session already talks to, drew a rotation reminder in every later
+  session, even after the user had declined. Rotation is now advised only for PUBLIC exposure
+  (a repo, a website, a shared doc). Private exposure is reported once, then dropped. The
+  skill's step 6 says the same. Pinned in `tests/test_memory_primers_20261125.sh`, which fails
+  when the old line is put back.
+
 ## [0.16.1] — 2026-12-14 — audit-scan --title also finds sessions named only by their AI title
 
 ### Fixed
