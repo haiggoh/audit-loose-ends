@@ -1176,6 +1176,39 @@ try:
 finally:
     os.unlink(lesson_path)
 
+# --------------------------------------------------------------------------- 0.16.3 durable-write class
+print("== 0.16.3: durable-surface writes become lesson candidates (recall-gap fix, session 98312927) ==")
+dw_transcript = [
+    {"type": "assistant", "timestamp": "2026-12-14T20:00:00Z", "sessionId": "dw-sess",
+     "message": {"content": [{"type": "tool_use", "id": "d1", "name": "Edit",
+         "input": {"file_path": "/home/fixture/.claude/projects/p/memory/probe-memory.md",
+                   "old_string": "old body", "new_string": "DW-MEM lesson text"}}]}},
+    {"type": "assistant", "timestamp": "2026-12-14T20:00:01Z", "sessionId": "dw-sess",
+     "message": {"content": [{"type": "tool_use", "id": "d2", "name": "Bash",
+         "input": {"command": "waypoints.py add \"DW-WP title\" --point \"pt\""}}]}},
+    {"type": "assistant", "timestamp": "2026-12-14T20:00:02Z", "sessionId": "dw-sess",
+     "message": {"content": [{"type": "tool_use", "id": "d3", "name": "Read",
+         "input": {"file_path": "/home/fixture/.claude/projects/p/memory/probe-memory.md"}}]}},
+    {"type": "assistant", "timestamp": "2026-12-14T20:00:03Z", "sessionId": "dw-sess",
+     "message": {"content": [{"type": "tool_use", "id": "d4", "name": "Bash",
+         "input": {"command": "waypoints.py list --waiting"}}]}},
+]
+with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+    for r in dw_transcript:
+        fh.write(json.dumps(r) + "\n")
+    dw_path = fh.name
+try:
+    r = run_audit([dw_path, "--lessons"])
+    eq(r.returncode, 0, "durable-write transcript --lessons exits 0")
+    check("[DURABLE-WRITE]" in r.stdout, "durable writes print a [DURABLE-WRITE] section")
+    check("DW-MEM" in r.stdout, "the memory Edit surfaces as a candidate excerpt")
+    check("DW-WP" in r.stdout, "the waypoints.py add Bash call surfaces as a candidate excerpt")
+    check("2 durable-writes" in r.stdout, "exactly the 2 writes are counted as durable-write")
+    check("list --waiting" not in r.stdout, "a read-only waypoints.py subcommand is not a write")
+    check("RECALL GAP" not in r.stdout, "writes that became candidates no longer raise a recall gap")
+finally:
+    os.unlink(dw_path)
+
 # --------------------------------------------------------------------------- 0.12.1 precision (obs 0038)
 print("== 0.12.1: a self-correction needs an OWNED failure + a reversal, not one token ==")
 # MEASURED 2026-10-24 (obs 0038): 13/13 "self-corrections" in one session were the agent's
@@ -1307,11 +1340,11 @@ check("self-test" in (r.stdout + r.stderr).lower(), "the self-test output names 
       (r.stdout + r.stderr)[-300:])
 # 0.13.6 (obs 0083): the corpus must fire ALL reported classes — text lines plus the
 # lessons-scenarios/*.jsonl record scenarios — or a zero in an uncovered class would print
-# as a real 0 in --lessons. 0.13.13: six classes now (guard-block added).
-check("6 classes" in (r.stdout + r.stderr), "--self-test fires across all 6 reported classes",
+# as a real 0 in --lessons. 0.13.13: six classes (guard-block added); 0.16.3: seven (durable-write).
+check("7 classes" in (r.stdout + r.stderr), "--self-test fires across all 7 reported classes",
       (r.stdout + r.stderr)[-300:])
 for cls in ("correction", "retry-after-fail", "decision", "self-correction", "schema-error",
-            "guard-block"):
+            "guard-block", "durable-write"):
     check(cls in (r.stdout + r.stderr), f"--self-test names the certified {cls} class",
           (r.stdout + r.stderr)[-300:])
 
@@ -1599,8 +1632,8 @@ for i, t in enumerate(T5_NEG):
     check(not any(x["type"] == "self-correction" for x in cands([atext(t, i + 10)])),
           f"Task 5 MUSTNOT twin stays silent: {t[:55]!r}")
 
-# --------------------------------------------------------------------------- 0.13.13 Task 6: RECALL GAP
-print("== 0.13.13 Task 6: RECALL GAP — lesson-shaped writes with no candidate near them ==")
+# --------------------------------------------------------------------------- 0.13.13 Task 6: RECALL GAP (retired in 0.16.3 — writes are now durable-write candidates)
+print("== 0.13.13 Task 6 / 0.16.3: lesson-shaped writes are candidates; RECALL GAP superseded ==")
 
 def run_lessons(recs):
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
@@ -1623,11 +1656,12 @@ def mem_edit(n):
 filler = [{"type": "assistant", "timestamp": f"2026-11-09T03:08:{i:02d}Z", "sessionId": "t6",
            "message": {"content": [{"type": "text", "text": f"filler {i}"}]}} for i in range(60)]
 
-# POS: a lesson-shaped memory write 60+ records away from the only candidate -> RECALL GAP
+# 0.16.3 POS: a lesson-shaped memory write 60+ records away from any OTHER candidate still
+# surfaces as its own durable-write candidate, and the retired RECALL GAP stays silent.
 out = run_lessons([lp("no, that's wrong, use the other flag", 0)] + filler + [mem_edit(99)])
-check("RECALL GAP" in out and "1 lesson-shaped write(s), 0 candidates" in out,
-      "Task 6: lesson-shaped write with 0 candidates within ±50 records prints RECALL GAP",
-      out[-300:])
+check("[DURABLE-WRITE]" in out and "RECALL GAP" not in out,
+      "0.16.3: a lesson-shaped write is a durable-write candidate even 60+ records from others; "
+      "RECALL GAP (0.13.13 Task 6) is superseded and stays silent", out[-300:])
 
 # NEG: the same write but a candidate WITHIN 50 records -> no RECALL GAP
 out = run_lessons([lp("no, that's wrong, use the other flag", 0), mem_edit(1)] + filler[:40])
@@ -1638,12 +1672,14 @@ check("RECALL GAP" not in out,
 out = run_lessons([lp("no, that's wrong, use the other flag", 0)] + filler[:5])
 check("RECALL GAP" not in out, "Task 6: no lesson-shaped writes -> no RECALL GAP")
 
-# NEG: a Read of a memory file is not a write
+# NEG: a Read of a memory file is not a write and not a candidate
 recs = [lp("no, that's wrong, use the other flag", 0)] + filler + [
     {"type": "assistant", "timestamp": "2026-11-09T03:09:00Z", "sessionId": "t6",
      "message": {"content": [{"type": "tool_use", "id": "rd", "name": "Read",
                               "input": {"file_path": "/home/x/.claude/projects/p/memory/foo.md"}}]}}]
-check("RECALL GAP" not in run_lessons(recs), "Task 6: a Read of a memory file is not a lesson-shaped write")
+_out6 = run_lessons(recs)
+check("RECALL GAP" not in _out6 and "[DURABLE-WRITE]" not in _out6,
+      "Task 6: a Read of a memory file is neither a lesson-shaped write nor a durable-write candidate")
 
 # unit: write-line detection covers observation-log and playbook Pitfalls edits
 eq(A._lesson_shaped_write_lines.__name__, "_lesson_shaped_write_lines", "helper exists")

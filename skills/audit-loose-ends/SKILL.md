@@ -35,7 +35,8 @@ that may have failed or only named the path — confirm before acting).
 
 **Lesson candidates.** The scanner prints a `lessons: N candidates (…)` summary line; if N>0, offer
 harvest-lessons once (~N×1.5K budgeted). UNKNOWN in a class is not a zero; `--self-test` must fire
-all six classes.
+all seven classes (0.16.3 added `durable-write`: writes to lesson-shaped durable surfaces —
+memory/observation-log files, playbook Pitfalls edits, `waypoints.py` store commands).
 
 **Heredoc bodies.** A write CALL inside an interpreter heredoc is listed, tagged *(inside a heredoc
 body)*; a path merely NAMED there is not. Still blind: a script written to a file and run later, a

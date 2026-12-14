@@ -42,6 +42,10 @@ The rules stay in the skill; these are the version notes and details that explai
   mid-turn `queue-operation` records alike. The six reported classes are correction,
   retry-after-fail, decision, self-correction, schema-error, guard-block; a class the self-test
   corpus cannot fire prints UNKNOWN, not 0.
+- **Lesson classes (0.16.3):** seven reported classes — `durable-write` added, covering writes
+  to lesson-shaped durable surfaces (memory/observation-log `*.md`, playbook Pitfalls edits,
+  store-mutating `waypoints.py` commands). The 0.13.13 RECALL GAP report is retired: every
+  lesson-shaped write is now a candidate of its own class, so a gap can no longer occur.
 - **Heredoc write calls (0.11.0):** since this release a write CALL inside an interpreter heredoc is
   listed, tagged *(inside a heredoc body)*.
 - **redact-secret's five filter layers:** boundary → vendor shape → entropy →

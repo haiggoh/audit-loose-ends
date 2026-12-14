@@ -29,9 +29,12 @@ through the same predicates and exits non-zero if any class can no longer fire. 
 that cannot fire certifies nothing. Since 0.13.6 (obs 0083) the corpus covers all reported
 classes — text lines plus the record scenarios in `tests/fixtures/lessons-scenarios/`, run
 through the same extractor, including a mid-turn `queue-operation` example — and `--self-test`
-fails unless every one of them fires. Since 0.13.13 there are six reported classes
-(guard-block added, plus a golden recall scenario); the corpus covers all six. In `--lessons`
-output, a zero in a class the corpus cannot fire prints UNKNOWN, not 0.
+fails unless every one of them fires. Since 0.13.13 there were six reported classes
+(guard-block added, plus a golden recall scenario); since 0.16.3 there are **seven**:
+`durable-write` covers writes to lesson-shaped durable surfaces (memory/observation-log
+`*.md`, playbook Pitfalls edits, store-mutating `waypoints.py` commands) which previously
+surfaced only as a RECALL GAP line. The corpus covers all seven. In `--lessons` output, a
+zero in a class the corpus cannot fire prints UNKNOWN, not 0.
 
 ### 2. For each candidate, fetch context with --quote (budgeted)
 

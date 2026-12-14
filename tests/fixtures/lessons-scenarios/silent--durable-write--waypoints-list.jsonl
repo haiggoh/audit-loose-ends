@@ -1,0 +1,2 @@
+#!lessons-scenario silent--durable-write--waypoints-list -- a read-only waypoints.py subcommand (list) is not a store write; durable-write must stay silent on it
+{"type": "assistant", "timestamp": "2026-12-14T20:00:03Z", "sessionId": "scen", "message": {"content": [{"type": "tool_use", "id": "tu_dw4", "name": "Bash", "input": {"command": "waypoints.py list --waiting"}}]}}

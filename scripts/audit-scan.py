@@ -1509,7 +1509,7 @@ _LESSON_CORPUS_CLASSES = {
 # predicate, so the self-test fires them through planted record scenarios in
 # tests/fixtures/lessons-scenarios/<class>[--<slug>].jsonl, run through the SAME extractor.
 _LESSON_ALL_CLASSES = ("correction", "retry-after-fail", "decision", "self-correction",
-                       "schema-error", "guard-block")
+                       "schema-error", "guard-block", "durable-write")
 
 
 def _fixture_dir():
@@ -1653,7 +1653,10 @@ def _tool_result_texts(d):
 # observation-log *.md, or a playbook edit touching a Pitfalls section.
 # (the delta shape joins realParentDir + basename(trackingPath), which drops the
 # observation-log level — so the pattern also matches a bare "observation-log/…" trackingPath)
-_LESSON_WRITE_PATH = re.compile(r"(?:^|/)(?:(?:skill-observations/)?observation-log|memory)/[^/]+\.md$")
+_LESSON_WRITE_PATH = re.compile(r"(?:^|/)(?:(?:(?:skill-observations/)?observation-log|memory)/[^/]+\.md|waypoints(?:-archive)?\.json)$")
+# 0.16.3: store-MUTATING waypoints.py subcommands. Read-only ones (list/show/search/config/
+# journal) must not fire, and neither must a Read of a memory file.
+_WAYPOINTS_WRITE_SUBCOMMANDS = {"add", "edit", "done", "rm", "reopen", "triage", "resolve", "prune"}
 
 def _lesson_shaped_write_lines(path):
     """Line numbers of records that WRITE a lesson-shaped durable surface (tool calls and
@@ -1680,10 +1683,16 @@ def _lesson_shaped_write_lines(path):
             if d.get("type") == "assistant":
                 for blk in (d.get("message") or {}).get("content") or []:
                     if not (isinstance(blk, dict) and blk.get("type") == "tool_use"
-                            and blk.get("name") in ("Write", "Edit", "MultiEdit")):
+                            and blk.get("name") in ("Write", "Edit", "MultiEdit", "Bash")):
                         continue
                     inp = blk.get("input") or {}
                     if not isinstance(inp, dict):
+                        continue
+                    if blk.get("name") == "Bash":   # 0.16.3: waypoints.py store writes via CLI
+                        parts = str(inp.get("command") or "").split()
+                        if (len(parts) > 1 and os.path.basename(parts[0]) == "waypoints.py"
+                                and parts[1] in _WAYPOINTS_WRITE_SUBCOMMANDS):
+                            out.append(n)
                         continue
                     fp = str(inp.get("file_path") or "")
                     if _LESSON_WRITE_PATH.search(fp):
@@ -2043,7 +2052,56 @@ def _extract_lesson_candidates(scan):
                 "category": "guard-block",
             })
 
+        # 9. 0.16.3: durable-write — a write to a lesson-shaped durable surface (memory/*.md,
+    #    observation-log/*.md, a Pitfalls edit, the waypoints store) is itself a lesson
+    #    candidate. Previously these lines only fed the RECALL GAP report (session
+    #    98312927: 2 lesson-shaped writes, 0 candidates within ±50 records). Runs ONCE,
+    #    after the record loop.
+    for wline in _lesson_shaped_write_lines(scan.path):
+        excerpt, category = _lesson_write_excerpt(lines, wline)
+        candidates.append({
+            "type": "durable-write",
+            "line": wline,
+            "excerpt": excerpt,
+            "category": category,
+        })
+
     return candidates
+
+
+def _lesson_write_excerpt(lines, wline):
+    """(excerpt, category) for one lesson-shaped write line: the tool payload, or the delta
+    path. Deterministic, ≤160 chars, newlines folded."""
+    try:
+        d = json.loads(lines[wline - 1].strip())
+    except (json.JSONDecodeError, IndexError):
+        return ("durable write", "durable")
+    if not isinstance(d, dict):
+        return ("durable write", "durable")
+    if d.get("type") == "file-history-delta":
+        return (str(d.get("trackingPath") or "")[:160], "file-delta")
+    for blk in (d.get("message") or {}).get("content") or []:
+        if isinstance(blk, dict) and blk.get("type") == "tool_use":
+            name = blk.get("name")
+            inp = blk.get("input") or {}
+            if not isinstance(inp, dict):
+                continue
+            if name in ("Write", "Edit", "MultiEdit"):
+                fp = str(inp.get("file_path") or "")
+                oldnew = str(inp.get("old_string") or "") + str(inp.get("new_string") or "")
+                payload = str(inp.get("new_string") or "")[:120]
+                if "waypoints" in fp:
+                    cat = "waypoints"
+                elif "observation-log" in fp:
+                    cat = "observation-log"
+                elif "Pitfalls" in oldnew:
+                    cat = "pitfalls"
+                else:
+                    cat = "memory"
+                return (f"{name} {fp} {payload}"[:160].replace("\n", " ⏎ "), cat)
+            if name == "Bash":
+                return (str(inp.get("command") or "")[:160].replace("\n", " ⏎ "), "waypoints")
+    return ("durable write", "durable")
 
 
 def _unread_background_results(path):
@@ -2162,17 +2220,14 @@ def _flatten(d):
 def lessons(paths):
     """Mine deterministic lesson candidates from transcripts."""
     all_candidates = []
-    recall_gaps = []   # 0.13.13 (Task 6): (transcript, n_writes) with 0 candidates near them
     for path in paths:
         scan = Scan(path).run()
         candidates = _extract_lesson_candidates(scan)
         for c in candidates:
             c["transcript"] = os.path.basename(path)
         all_candidates.extend(candidates)
-        writes = _lesson_shaped_write_lines(path)
-        near = [w for w in writes if any(abs(c["line"] - w) <= 50 for c in candidates)]
-        if writes and not near:
-            recall_gaps.append((os.path.basename(path), len(writes)))
+    # 0.16.3: the 0.13.13 RECALL GAP report is retired — every lesson-shaped write line is now
+    # itself a durable-write candidate (same detector feeds both), so a gap can no longer occur.
 
     # Count by type
     counts = collections.Counter(c["type"] for c in all_candidates)
@@ -2182,6 +2237,7 @@ def lessons(paths):
     c_self = counts.get("self-correction", 0)
     c_schema = counts.get("schema-error", 0)
     c_guard = counts.get("guard-block", 0)
+    c_dw = counts.get("durable-write", 0)
     c_queued = sum(1 for c in all_candidates if c.get("category") == "queued-prompt")
     c_corr -= c_queued   # obs 0102: queued prompts are a separate bucket, not corrections
     total = len(all_candidates)
@@ -2198,16 +2254,14 @@ def lessons(paths):
         zeros = ", ".join(f"{label}={cfmt(cls, 0)}" for cls, label in (
             ("correction", "corrections"), ("retry-after-fail", "retries"),
             ("decision", "decisions"), ("self-correction", "self-corrections"),
-            ("schema-error", "schema-errors"), ("guard-block", "guard-blocks")))
+            ("schema-error", "schema-errors"), ("guard-block", "guard-blocks"),
+            ("durable-write", "durable-writes")))
         print(f"  (none) — per-class zeros: {zeros}"
               + ("" if certified else "  [no self-test corpus: every zero is UNKNOWN]"))
-        for name, n in recall_gaps:
-            print(f"\nGAPS — RECALL GAP: {name}: {n} lesson-shaped write(s), 0 candidates "
-                  "within ±50 records — harvest by hand")
         return 0
 
     # Summary line the main skill reads
-    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks)")
+    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks, {cfmt('durable-write', c_dw)} durable-writes)")
 
     # Group by type for display
     by_type = collections.defaultdict(list)
@@ -2215,7 +2269,7 @@ def lessons(paths):
         by_type[c["type"]].append(c)
 
     for typ in ("correction", "retry-after-fail", "decision", "self-correction", "schema-error",
-                "guard-block"):
+                "guard-block", "durable-write"):
         if typ not in by_type:
             continue
         print(f"\n  [{typ.upper()}]")
@@ -2226,13 +2280,7 @@ def lessons(paths):
 
     # Final line for the main skill
     if total > 0:
-        print(f"\n{budget_total} lesson candidates found ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('guard-block', c_guard)} guard-blocks) — run harvest-lessons? (~{budget_total * 1.5:.0f}K budgeted)")
-
-    # 0.13.13 (Task 6): RECALL GAP under a GAPS header — the session wrote lesson-shaped
-    # durable records but the scanner found nothing near them.
-    for name, n in recall_gaps:
-        print(f"\nGAPS — RECALL GAP: {name}: {n} lesson-shaped write(s), 0 candidates "
-              "within ±50 records — harvest by hand")
+        print(f"\n{budget_total} lesson candidates found ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('guard-block', c_guard)} guard-blocks, {cfmt('durable-write', c_dw)} durable-writes) — run harvest-lessons? (~{budget_total * 1.5:.0f}K budgeted)")
 
     return 0
 

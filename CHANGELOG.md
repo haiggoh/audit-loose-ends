@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.16.3] — 2026-12-14 — New lesson class `durable-write`; RECALL GAP retired
+
+### Added
+
+- **`--lessons` now reports durable-surface writes as candidates of a new class `durable-write`:**
+  an Edit/Write onto a `memory/*.md` or observation-log file, a playbook Pitfalls edit, or a
+  store-mutating `waypoints.py` command. These lines previously fed only the RECALL GAP line
+  ("N lesson-shaped write(s), 0 candidates — harvest by hand"), so real lessons (session
+  98312927's waypoint add and memory edit) were never harvestable candidates. The RECALL GAP
+  report is retired — every lesson-shaped write is now itself a candidate.
+- Self-test coverage for the class: `tests/fixtures/lessons-scenarios/durable-write--memory-edit.jsonl`,
+  `durable-write--waypoints-bash.jsonl` and two `silent--` negatives (a memory Read and a
+  read-only `waypoints.py list`), so `--self-test` certifies 7 classes while a zero in an
+  uncovered class still prints UNKNOWN.
+- `--lessons` zero-line, summary and offer lines now count `durable-writes` alongside the six
+  existing classes; the waypoints-store detector accepts the store-mutating subcommands only
+  (`add edit done rm reopen triage resolve prune`), so read-only `list/show/search/config/journal`
+  calls stay silent.
+
+### Changed
+
+- Portability: fixtures and tests use generic (`/home/...`) paths only.
+
 ## [0.16.2] — 2026-12-14 — SessionStart leak line advises rotation only for public exposure
 
 ### Fixed

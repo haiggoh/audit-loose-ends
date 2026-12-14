@@ -1,0 +1,2 @@
+#!lessons-scenario silent--durable-write--memory-read -- a Read of a memory file is not a write; durable-write must stay silent on it
+{"type": "assistant", "timestamp": "2026-12-14T20:00:02Z", "sessionId": "scen", "message": {"content": [{"type": "tool_use", "id": "tu_dw3", "name": "Read", "input": {"file_path": "/home/fixture/.claude/projects/p/memory/probe-memory.md"}}]}}

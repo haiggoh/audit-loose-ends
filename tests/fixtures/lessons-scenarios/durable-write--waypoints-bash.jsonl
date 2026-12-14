@@ -1,0 +1,2 @@
+#!lessons-scenario durable-write--waypoints-bash -- 0.16.3: a Bash call invoking a WRITE subcommand of waypoints.py (the store CLI) is a lesson-shaped durable write
+{"type": "assistant", "timestamp": "2026-12-14T20:00:01Z", "sessionId": "scen", "message": {"content": [{"type": "tool_use", "id": "tu_dw2", "name": "Bash", "input": {"command": "waypoints.py add \"DW-WP a lesson title\" --point \"DW-WP detail point\""}}]}}

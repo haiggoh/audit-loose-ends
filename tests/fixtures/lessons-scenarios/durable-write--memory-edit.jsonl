@@ -1,0 +1,2 @@
+#!lessons-scenario durable-write--memory-edit -- 0.16.3: an Edit tool_use writing a memory/*.md is a lesson-shaped durable write and must surface as a durable-write candidate
+{"type": "assistant", "timestamp": "2026-12-14T20:00:00Z", "sessionId": "scen", "message": {"content": [{"type": "tool_use", "id": "tu_dw1", "name": "Edit", "input": {"file_path": "/home/fixture/.claude/projects/p/memory/probe-memory.md", "old_string": "old body", "new_string": "DW-MEM new lesson text worth harvesting"}}]}}
