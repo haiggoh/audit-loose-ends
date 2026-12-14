@@ -172,10 +172,10 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "7a5c0619c323834a6994c61f1dec5d1c74d8750ec6277dde19d6476d2b58f54b",
+    ".claude-plugin/plugin.json": "815dda73326317c8a4461bb23b83c97776a50b8613ee1916e7fc5421f927afe0",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "92e1c32be8d34aead0908980da5ed47ad312d0fadddd842bbc7ab53b469053f7",
-    "scripts/audit-scan.py": "ee71ea515a8769d1e6f3f928a08c912c3c9656e666619788c2f2f791ab90135a",
+    "scripts/audit-scan.py": "97ecbeed2f7df0dc9a42e2974c541874cc22f08f9a4497f5b09e888923f1f332",
     "scripts/memory-index-audit.py": "ab24846b95c1a51dd4dbf00a60d9e6ffa4003dbf42189f6c6530b0798c30a11a",
     "scripts/memory-index-reviewed.txt": "1ddc10ba369ed50c6547634b6baf9bdbf131dc4c2293c4dc680b5dda3b117734",
     "scripts/observation-log.py": "4e05ca2026ca619086a7f7cc76eb0a6d63020d517f58c4fb24ea9f79043e532e",
@@ -183,8 +183,8 @@
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
     "scripts/verify-state.py": "37f07be7e5c2dd69a0c840a0897f77f614add62a021bd8e19f20da667b2f20fb",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
-    "skills/audit-loose-ends/SKILL.md": "f38e30b0aa69c8b745f1d3b867958b5ad7a525b01d2a82442074bf8413037fcd",
-    "skills/harvest-lessons/SKILL.md": "ab51ec2ed50a9ae5f67830853843d43eff6296249b5b30b6e83893a8e698bb1d",
+    "skills/audit-loose-ends/SKILL.md": "4ea94dbab267d32adcccc50b36050a21d3a40fc6dd52c04bf437fa4da39e4cdd",
+    "skills/harvest-lessons/SKILL.md": "0375b7cd44b8719bdb1446ec9909b170ace32f67e909b630777bb2ca71dcb081",
     "tests/fixtures/lessons-corpus.txt": "30a90665e7345b73b88d95bdd18d1d6aa6c4dd745d5fae4d93522f0713e87a00",
     "tests/fixtures/lessons-scenarios/correction--answer-note.jsonl": "cd22629cabb366dc7d6c6a266b12a68c3717f80878534522cb92023ca65a1d21",
     "tests/fixtures/lessons-scenarios/correction--queue-operation.jsonl": "5a50711e427470939a7eed8f0b75f824b42621a00e9323fa9bf8630c822164f6",
@@ -193,7 +193,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "240f43d8e783066278af408a6589e9feeb459347",
+  "source_commit": "bd2d54e11f82a991c1488953888a57335f224cb2",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }
