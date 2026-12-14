@@ -628,9 +628,25 @@ def find_transcripts(args):
     for r in roots:
         files.extend(glob.glob(os.path.join(r, "*.jsonl")))
     if args.session:
-        files = [f for f in files
-                 if os.path.basename(f).startswith(args.session)
-                 or args.session in os.path.basename(f)]
+        # obs 0141: --session is a PREFIX of the transcript filename, never a substring — a short
+        # hex fragment like '3c' substring-matches dozens of random ids and used to print an
+        # unfiltered list that read as a result. No prefix match = loud failure, never fallthrough.
+        files = [f for f in files if os.path.basename(f).startswith(args.session)]
+        if not files:
+            raise SystemExit(f"audit-scan: no session id starts with {args.session!r} "
+                             f"(prefix match on the transcript filename); nothing selected")
+    if getattr(args, "title", None):
+        hits = [(f, t) for f in files
+                if (t := _last_custom_title(f)) and args.title in t]
+        if not hits:
+            raise SystemExit(f"audit-scan: no transcript's last customTitle contains {args.title!r}")
+        if len(hits) > 1:
+            for f, t in hits:
+                print(f"audit-scan: candidate {os.path.basename(f)}  customTitle={t!r}",
+                      file=sys.stderr)
+            raise SystemExit(f"audit-scan: --title {args.title!r} matched {len(hits)} "
+                             f"transcripts; narrow it or pass --session")
+        return [hits[0][0]]
     if args.exclude:
         files = [f for f in files
                  if not any(os.path.basename(f).startswith(x) for x in args.exclude)]
@@ -672,6 +688,27 @@ def _recency(f):
     """Sort key: content timestamp when the transcript has one, else its mtime."""
     ts = _last_content_ts(f)
     return ts if ts is not None else os.path.getmtime(f)
+
+
+def _last_custom_title(f):
+    """obs 0141: the LAST customTitle record in a transcript (the launcher hook re-sets it),
+    or None. A title is matched only on that record, never on user/assistant/tool text — those
+    carry quoted titles of OTHER sessions."""
+    best = None
+    try:
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if "customTitle" not in line:
+                    continue
+                try:
+                    t = json.loads(line).get("customTitle")
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(t, str) and t:
+                    best = t
+    except OSError:
+        return None
+    return best
 
 
 def _warn_if_mtime_misleads(by_mtime, by_content):
@@ -2206,7 +2243,10 @@ def main(argv=None):
     p.add_argument("--project", help="project dir under ~/.claude/projects (substring ok); "
                                      "default is the one for $PWD")
     p.add_argument("--all-projects", action="store_true")
-    p.add_argument("--session", help="session id or its prefix")
+    p.add_argument("--session", help="session id or its prefix (prefix of the transcript "
+                                     "filename; a no-match exits non-zero — obs 0141)")
+    p.add_argument("--title", help="select by the LAST customTitle record of a transcript "
+                                   "(substring; one match selects, several list and fail)")
     p.add_argument("--last", type=int, default=1, metavar="N",
                    help="the N most recent transcripts by newest record timestamp, mtime when "
                         "a file has none (default 1); warns on stderr if mtime disagrees")

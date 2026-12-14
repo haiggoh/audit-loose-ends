@@ -35,6 +35,11 @@ def _write(sid, title=None):
 _FA = _write(_ID_A, "📡 Mistral Large 4 (Le Chonk) · 3c")
 _FB = _write(_ID_B, "🧭 waypoints work · 9z")
 _FC = _write(_ID_C)  # no title
+# retitled session: an OLD customTitle matches, the LAST one does not -> must not select
+_ID_D = "dddd4444"
+_FD = _write(_ID_D, "retired-title-qqq")
+with open(_FD, "a") as _fh:
+    _fh.write(json.dumps({"sessionId": _ID_D, "customTitle": "current-title-rrr"}) + "\n")
 
 
 class _Args:
@@ -66,6 +71,13 @@ def test_d19_session_prefix_and_title():
 
         # --title: single match selects by the LAST customTitle record
         assert _find(title="Le Chonk) · 3c") == [_FA]
+        # only the LAST customTitle counts: a retired title selects nothing, the current one does
+        assert _find(title="current-title-rrr") == [_FD]
+        try:
+            _find(title="retired-title-qqq")
+            raise AssertionError("a retired (non-last) customTitle must not select")
+        except SystemExit as e:
+            assert "no transcript" in str(e), str(e)
         # several matches: listed on stderr, non-zero
         try:
             _find(title="·")
