@@ -108,8 +108,9 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    `--explain-filtered` shows near-misses; `--self-test` proves no false negatives;
    `password=`/`token=` hits are report-only without `--include-assignments`. A printed response
    body can leak a credential too (a ttyd `/token` route returns base64 user:pass — base64
-   survives a glance) — test auth by STATUS (`curl -o /dev/null -w '%{http_code}'`), never by content. A key found only in a LOCAL transcript was not leaked; rotate only what left
-   the machine. Committed fixtures hold key TEMPLATES, never literals. Never print a secret then scrub
+   survives a glance) — test auth by STATUS (`curl -o /dev/null -w '%{http_code}'`), never by content. A key found only in a LOCAL transcript (or the inference gateway the session already
+   talks to) was not leaked: say so once, then drop it; rotate only on PUBLIC exposure (a repo, a website,
+   a shared doc). Committed fixtures hold key TEMPLATES, never literals. Never print a secret then scrub
    it — filter by NAME before emitting any value.
 8. **Local record repos** (`$RECORD_REPOS`, default `~/.claude/plans/`) — SOFT DEPENDENCY: probe
    `command -v git` first; absent → skip silently. If a git repo, at wrap-up run

@@ -61,7 +61,7 @@ NUDGE="${NUDGE}
 - Doc trims to a budget are deletion reviews: red/green diff, map every removed paragraph to its new home, independent different-family review BEFORE shipping.
 - Trigger vocabulary (error strings, flags, commands) survives body/doc trims — word-diff the whole doc; a budget yields to correctness. Exception (user): MEMORY.md index lines are hooks for the situation of need — rephrase freely; literal triggers live in the memory's description/body.
 - Dumping a config/credential file: key NAMES for everything, VALUES only on an explicit safe allowlist — a denylist regex leaks (pass$ missed password).
-- On a leak: say so at once in the next reply, name the credential, recommend rotation.
+- On a leak: say so at once in the next reply and name the credential. Recommend rotation only for PUBLIC exposure (a repo, a website, a shared doc); a local transcript and the inference gateway the session already talks to are private: say it once, then drop it (user, 2026-12-14).
 - Verify by OUTCOME, never 'no error': WORKS/PARTIAL/BROKEN/INCONCLUSIVE, before→after snapshot, independent read.
 - A NEGATIVE result needs a planted positive; a green test never seen red proves nothing — mutation-test the check."
 

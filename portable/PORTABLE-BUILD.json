@@ -174,7 +174,7 @@
   "files": {
     ".claude-plugin/plugin.json": "014426d4db6ee23dc530c20f127be51079d381403729dce859f543a8ae501773",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
-    "hooks/nudge.sh": "fd303cf7e2b4eb7cf0f9f17e71c8502382fc1cec7e5742138f3b809e477758f9",
+    "hooks/nudge.sh": "92e1c32be8d34aead0908980da5ed47ad312d0fadddd842bbc7ab53b469053f7",
     "scripts/audit-scan.py": "ee71ea515a8769d1e6f3f928a08c912c3c9656e666619788c2f2f791ab90135a",
     "scripts/memory-index-audit.py": "ab24846b95c1a51dd4dbf00a60d9e6ffa4003dbf42189f6c6530b0798c30a11a",
     "scripts/memory-index-reviewed.txt": "1ddc10ba369ed50c6547634b6baf9bdbf131dc4c2293c4dc680b5dda3b117734",
@@ -183,7 +183,7 @@
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
     "scripts/verify-state.py": "37f07be7e5c2dd69a0c840a0897f77f614add62a021bd8e19f20da667b2f20fb",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
-    "skills/audit-loose-ends/SKILL.md": "f809d5c175ca61f5c8c0b0d84f9bea309aeb82b063b99963e1d85a61fee3be32",
+    "skills/audit-loose-ends/SKILL.md": "f38e30b0aa69c8b745f1d3b867958b5ad7a525b01d2a82442074bf8413037fcd",
     "skills/harvest-lessons/SKILL.md": "ab51ec2ed50a9ae5f67830853843d43eff6296249b5b30b6e83893a8e698bb1d",
     "tests/fixtures/lessons-corpus.txt": "30a90665e7345b73b88d95bdd18d1d6aa6c4dd745d5fae4d93522f0713e87a00",
     "tests/fixtures/lessons-scenarios/correction--answer-note.jsonl": "cd22629cabb366dc7d6c6a266b12a68c3717f80878534522cb92023ca65a1d21",
@@ -193,7 +193,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "5e7a25a2f3b086b289530d749d1a5b4619b5e20a",
+  "source_commit": "691ec290f5eda94af6543e4133aabc7258cde07d",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }

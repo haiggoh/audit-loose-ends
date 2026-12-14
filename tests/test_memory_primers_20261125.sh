@@ -21,6 +21,8 @@ case "$CTX" in *"deletion review"*) check 0 "doc-trim: deletion review";; *) che
 case "$CTX" in *"word-diff"*) check 0 "doc-trim: word-diff the whole doc";; *) check 1 "doc-trim: word-diff the whole doc";; esac
 case "$CTX" in *"allowlist"*) check 0 "redact: allowlist for values";; *) check 1 "redact: allowlist for values";; esac
 case "$CTX" in *"denylist"*) check 0 "redact: denylist regex leaks";; *) check 1 "redact: denylist regex leaks";; esac
+# user 2026-12-14: rotation advice is for PUBLIC exposure only; a transcript-only leak is said once, then dropped
+case "$CTX" in *"Recommend rotation only for PUBLIC exposure"*) check 0 "leak: rotation only for public exposure";; *) check 1 "leak: rotation only for public exposure";; esac
 case "$CTX" in *"planted positive"*) check 0 "functional-verification: planted positive";; *) check 1 "functional-verification: planted positive";; esac
 case "$CTX" in *"WORKS/PARTIAL/BROKEN"*) check 0 "functional-verification: verdict classes";; *) check 1 "functional-verification: verdict classes";; esac
 # 0.13.19: memory INDEX lines are exempt from keep-every-trigger (user 2026-12-08)
