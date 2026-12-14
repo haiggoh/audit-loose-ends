@@ -23,7 +23,12 @@
 
 - `tests/test_d19_titles.py` (prefix, no-match, single/multi/no title, and a retitled session
   whose OLD title must not select); now part of the `rtc-ship.json` gate, which it was not
-  before. Mutations red: substring filter restored; first title kept instead of the last.
+  before. Out-of-family QC (Gemini 3.8 Flash) found four real gaps, all fixed: the no-match
+  case used a fragment no fixture contained, so it could not tell prefix from substring (now
+  `1111`, inside `aaaa1111`); a non-dict JSON line crashed the title reader; a later empty
+  `customTitle` (title cleared) left the old title selectable; the stderr candidate list was
+  unasserted. Mutations, each red on its assertion: substring filter restored, first title kept,
+  empty title skipped, non-dict guard removed, candidate list silenced.
 
 ## [0.15.2] — 2026-12-12 — base floor declared: shell_floor 3.2 with door tests pinning the nudge hook at the base floor
 

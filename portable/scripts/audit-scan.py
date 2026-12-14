@@ -701,11 +701,12 @@ def _last_custom_title(f):
                 if "customTitle" not in line:
                     continue
                 try:
-                    t = json.loads(line).get("customTitle")
+                    rec = json.loads(line)
                 except (ValueError, TypeError):
                     continue
-                if isinstance(t, str) and t:
-                    best = t
+                t = rec.get("customTitle") if isinstance(rec, dict) else None
+                if isinstance(t, str):
+                    best = t   # "" = title cleared: the LAST record still wins (QC 2026-12-14)
     except OSError:
         return None
     return best
