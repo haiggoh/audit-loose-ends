@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.16.0] — 2026-12-14 — audit-scan selects a session by window title; --session is a strict prefix
+
+### Added
+
+- **`audit-scan.py --title <substring>`** selects a transcript by its LAST `customTitle` record
+  (the launcher hook re-sets it on every retitle): one match selects it, several are listed on
+  stderr and exit non-zero, none exits non-zero. Only that record is read, never user,
+  assistant or tool text, which quotes OTHER sessions' titles (obs 0141, decision D19a).
+
+### Changed
+
+- **`--session` is now a strict PREFIX of the transcript filename, and a no-match exits
+  non-zero.** It used to also substring-match anywhere in the id, so a 2-hex fragment like
+  `3c` matched dozens of sessions and printed an unfiltered list that read as a result. A
+  caller that passed a mid-id fragment now gets a loud `no session id starts with …` instead.
+  In-repo callers checked: `verify-state.py` treats the non-zero exit as "no repos" (unchanged
+  outcome); `waypoint-reconcile.py` never forwarded `--session` at all (pre-existing, tracked
+  as waypoint `audit-loose-ends-waypoint`).
+
+### Tests
+
+- `tests/test_d19_titles.py` (prefix, no-match, single/multi/no title, and a retitled session
+  whose OLD title must not select); now part of the `rtc-ship.json` gate, which it was not
+  before. Mutations red: substring filter restored; first title kept instead of the last.
+
 ## [0.15.2] — 2026-12-12 — base floor declared: shell_floor 3.2 with door tests pinning the nudge hook at the base floor
 
 ### Added — dependency floor declaration (floor-rollout plan, Task 7 READY instance)
