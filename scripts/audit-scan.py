@@ -2062,17 +2062,20 @@ def _extract_lesson_candidates(scan):
     #    candidate. Previously these lines only fed the RECALL GAP report (session 98312927).
     #    Three rules keep the count honest (out-of-family validator findings): an ERRED call
     #    wrote nothing (skip its tool_use line); a file-history-delta is the write's RECEIPT
-    #    and replaces the tool_use line for the same surface (one candidate per real write);
-    #    a waypoints.py --help call is a read (handled in the detector).
+    #    and is dropped when its tool_use survives — the tool_use carries the written TEXT, the
+    #    receipt only a path (0.16.5: 0.16.4 kept the receipt and lost the text; dogfood
+    #    session 98b8051d). A receipt with no matching tool_use (e.g. a Bash write) stays.
+    #    A waypoints.py --help call is a read (handled in the detector).
     wr = [(w, _lesson_write_info(lines, w)) for w in _lesson_shaped_write_lines(scan.path)]
     wr = [(w, i) for w, i in wr if i]
-    delta_bases = [(w, i["base"]) for w, i in wr if i["kind"] == "delta"]
+    live = [(w, i) for w, i in wr
+            if i["kind"] == "tool_use" and not errored_ids.intersection(i["ids"])]
     for w, i in wr:
-        if i["kind"] == "tool_use":
-            if errored_ids.intersection(i["ids"]):
-                continue          # the call errored or was blocked — nothing was written
-            if i["base"] and any(b == i["base"] for d, b in delta_bases if abs(d - w) <= 2):
-                continue          # the delta line is the same write's receipt — no double count
+        if i["kind"] == "tool_use" and (w, i) not in live:
+            continue              # the call errored or was blocked — nothing was written
+        if i["kind"] == "delta" and any(
+                u["base"] == i["base"] and abs(w - uw) <= 2 for uw, u in live):
+            continue              # the surviving tool_use is this receipt's write — no double count
         candidates.append({
             "type": "durable-write",
             "line": w,

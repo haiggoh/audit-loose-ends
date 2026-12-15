@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.5] — 2026-12-15 — durable-write keeps the Write text, drops its path-only receipt
+
+### Fixed
+
+- **0.16.4's excerpt fix never reached real transcripts.** A `Write` is followed by a path-only
+  `file-history-delta` receipt, and the dedupe kept the receipt and dropped the `Write` that
+  carries the text, so excerpts stayed bare paths. The dedupe now keeps the `tool_use` and drops
+  its receipt, in either record order; a receipt with no matching `tool_use` (a Bash write) still
+  counts. Found by dogfooding 0.16.4 on session 98b8051d (lines 3441, 6375); pinned by two new
+  checks in `tests/test_audit_scan.py` (red on 0.16.4) and re-verified on that session.
+
 ## [0.16.4] — 2026-12-15 — harvest-lessons recognises already-recorded durable-writes
 
 ### Fixed

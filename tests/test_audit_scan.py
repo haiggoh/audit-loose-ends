@@ -1737,6 +1737,18 @@ _outc = run_lessons([dw_rec("Edit", "e2",
                      "backup": {"realParentDir": "/home/fixture/.claude/projects/p/memory"}}])
 check("[DURABLE-WRITE]" in _outc and "1 durable-writes" in _outc,
       "a write and its delta receipt are one candidate, not two")
+# 0.16.5: the surviving candidate is the tool_use (it carries the text), not the path-only receipt,
+# in BOTH record orders (real transcripts: delta after the Write, or before it).
+check("DW-DELTA body" in _outc, "the write's text survives dedupe against its delta receipt")
+_rcpt = {"type": "file-history-delta", "trackingPath": "probe-memory.md",
+         "backup": {"realParentDir": "/home/fixture/.claude/projects/p/memory"}}
+_outc2 = run_lessons([_rcpt, dw_rec("Write", "e3",
+                                    file_path="/home/fixture/.claude/projects/p/memory/probe-memory.md",
+                                    content="DW-DELTA-FIRST body"), dw_result("e3")])
+check("DW-DELTA-FIRST" in _outc2 and "1 durable-writes" in _outc2,
+      "receipt BEFORE its Write: still one candidate, and it carries the text")
+_outc3 = run_lessons([_rcpt])
+check("1 durable-writes" in _outc3, "a receipt with no tool_use (e.g. a Bash write) still counts")
 
 # d) the Pitfalls branch is scoped to playbooks, not every markdown file
 _outd = run_lessons([dw_rec("Edit", "p1", file_path="/x/README.md",
