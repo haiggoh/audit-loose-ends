@@ -52,6 +52,7 @@ The total cost is capped by `candidates × budget`, not by session length.
 |-------------|--------|
 | **General rule** | Promote to the layer that owns it: CLAUDE.md (always-on), memory (situational), or a rule-governing plugin (testable, free of always-on bytes). See "Where rules live" memory. |
 | **Instance of existing rule** | Update that rule's body ONLY if the instance adds something not already covered. **Verify every "already covered" claim against the cited text** — both CLAUDE.md and memory. |
+| **Already recorded** (`durable-write` candidates) | The write IS the record — the session already wrote it. Its excerpt carries the written text: confirm it states a lesson, then verdict **recorded**, no new write. Promote further only if a more general layer is still missing (CLAUDE.md / hook), never by copying the same text again. |
 | **Noise / not actionable** | Skip. No record kept. |
 
 **Promote the GENERAL principle wherever one applies** (standing instruction 2026-09-24). An observation often arrives as one domain's case of a rule that holds everywhere — closing it as "covered" because the instance is recorded leaves the general rule unwritten.
@@ -87,7 +88,7 @@ If over limit or no headroom, report and do not write.
 ### 6. Report
 
 One table, one row per candidate that led to an action; no other prose than one noise-count line
-under it. Verdict is **promoted**, **reinforced** or **skipped**; Where is the file or rule touched
+under it. Verdict is **promoted**, **reinforced**, **recorded** or **skipped**; Where is the file or rule touched
 (or the skip reason in a few words). Same style rule as
 the audit-loose-ends closing report: Simplified Technical English cues, short and plain, not robotic.
 

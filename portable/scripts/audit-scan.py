@@ -2108,7 +2108,15 @@ def _lesson_write_info(lines, wline):
             if name in ("Write", "Edit", "MultiEdit"):
                 fp = str(inp.get("file_path") or "")
                 oldnew = str(inp.get("old_string") or "") + str(inp.get("new_string") or "")
-                payload = str(inp.get("new_string") or "")[:120]
+                # The excerpt must carry the WRITTEN TEXT so a harvester can compare it with the
+                # surface it landed on (already recorded?) without a second --quote call.
+                # Write has `content`, MultiEdit has `edits[].new_string`, Edit has `new_string`.
+                if name == "MultiEdit":
+                    written = " ".join(str(e.get("new_string") or "") for e in (inp.get("edits") or [])
+                                       if isinstance(e, dict))
+                else:
+                    written = str(inp.get("new_string") or inp.get("content") or "")
+                payload = written[:100]
                 if "waypoints" in fp:
                     cat = "waypoints"
                 elif "observation-log" in fp:
@@ -2118,7 +2126,8 @@ def _lesson_write_info(lines, wline):
                 else:
                     cat = "memory"
                 return {"kind": "tool_use",
-                        "excerpt": f"{name} {fp} {payload}"[:160].replace("\n", " ⏎ "),
+                        # basename, not the full path: a long memory-dir path ate the payload budget
+                        "excerpt": f"{name} {os.path.basename(fp)}: {payload}"[:160].replace("\n", " ⏎ "),
                         "category": cat, "base": os.path.basename(fp), "ids": tuple(ids)}
             if name == "Bash":
                 return {"kind": "tool_use",
