@@ -7,6 +7,16 @@ NUDGE="$HERE/../hooks/nudge.sh"
 fail=0
 check() { if [ "$1" = 0 ]; then echo "  ok: $2"; else echo "  FAIL: $2"; fail=1; fi; }
 
+# Positive control for the present lane. Every assertion below about the waypoints clause only
+# means anything if the CLI actually resolves on this machine; without this, a machine WITHOUT
+# waypoints would run them against the absent text and fail confusingly -- or, if the base prose
+# were ever neutralized further, pass while proving nothing. A negative lane needs its positive.
+if command -v waypoints.py >/dev/null 2>&1; then
+  check 0 "present lane is real: waypoints.py resolves on PATH"
+else
+  check 1 "present lane is real: waypoints.py resolves on PATH (install waypoints, or read every present-lane assertion below as vacuous)"
+fi
+
 OUT="$(bash "$NUDGE")"
 
 # 1) valid JSON + correct shape; extract additionalContext
@@ -72,5 +82,50 @@ SCANPATH="$(printf '%s' "$CTX" | sed -n 's|.*`\(/[^`]*redact-secret.py\) --scan-
 [ -n "$SCANPATH" ] && [ -f "$SCANPATH" ]
 check $? "pointer names an existing redact-secret.py ($SCANPATH)"
 case "$CTX" in *"hand-roll"*) check 0 "warns against hand-rolling a grep";; *) check 1 "warns against hand-rolling a grep";; esac
+
+# --- the absent lane: waypoints.py NOT on PATH ---------------------------------
+# The waypoints step is a SOFT dependency. A machine without waypoints must not be told
+# about a CLI it does not have, so the nudge text itself must be free of the word --
+# not merely accompanied by an instruction to probe. The assertions above cover the
+# present lane; these cover the absent one, and both must hold.
+#
+# Prove the scrub first: a negative result needs a planted positive. If waypoints.py
+# still resolves under the scrub, every assertion below is vacuous.
+SCRUB_PATH="/usr/bin:/bin"
+if ! PATH="$SCRUB_PATH" command -v waypoints.py >/dev/null 2>&1; then
+  check 0 "scrub removes waypoints.py (else the absent lane proves nothing)"
+else
+  check 1 "scrub removes waypoints.py (else the absent lane proves nothing)"
+fi
+if PATH="$SCRUB_PATH" command -v bash >/dev/null 2>&1; then
+  check 0 "scrub still resolves bash (the hook needs it)"
+else
+  check 1 "scrub still resolves bash (the hook needs it)"
+fi
+
+OUT_ABSENT="$(PATH="$SCRUB_PATH" bash "$NUDGE")"
+CTX_ABSENT="$(printf '%s' "$OUT_ABSENT" | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+assert d["hookSpecificOutput"]["hookEventName"]=="SessionStart"
+print(d["hookSpecificOutput"]["additionalContext"])')"
+check $? "absent lane still emits valid SessionStart JSON"
+
+# A bash-level conditional is easy to get wrong in a way that truncates the heredoc and
+# emits a half-written object; the parse above already failed in that case, so this one
+# only guards the case where the JSON is valid but the text is not what it should be.
+case "$OUT_ABSENT" in *hookSpecificOutput*) check 0 "absent lane keeps the hook envelope";; *) check 1 "absent lane keeps the hook envelope";; esac
+
+LC_ABSENT="$(printf '%s' "$CTX_ABSENT" | tr '[:upper:]' '[:lower:]')"
+# The nudge substitutes RESOLVED absolute paths for the two scripts, so a checkout directory
+# whose name happens to contain "waypoints" (this worktree is .wt/ale-waypoints) would otherwise
+# trip the assertion below without any prose leak at all. Replace the root with a placeholder
+# first: what is asserted is that the PROSE never names the integration.
+WT_ROOT="$(cd "$HERE/.." && pwd)"
+PROSE_ABSENT="$(printf '%s' "$CTX_ABSENT" | sed "s|$WT_ROOT|<PLUGIN_ROOT>|g")"
+LC_ABSENT="$(printf '%s' "$PROSE_ABSENT" | tr '[:upper:]' '[:lower:]')"
+case "$LC_ABSENT" in *waypoint*) check 1 "absent lane never names waypoints";; *) check 0 "absent lane never names waypoints";; esac
+case "$LC_ABSENT" in *"follow-up store"*) check 0 "absent lane still covers the follow-up store surface";; *) check 1 "absent lane still covers the follow-up store surface";; esac
+case "$LC_ABSENT" in *redundant*orphaned*) check 0 "absent lane keeps the core reminder";; *) check 1 "absent lane keeps the core reminder";; esac
+case "$LC_ABSENT" in *"audit-scan.py"*) check 0 "absent lane still names the scanner";; *) check 1 "absent lane still names the scanner";; esac
 
 [ "$fail" = 0 ] && echo "ALL PASS" || { echo "FAILURES"; exit 1; }
