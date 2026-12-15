@@ -658,4 +658,3 @@ lasting-plans complete "docs/plans/2026-12-15-waypoints-optional-integration.md"
 
 That sets the `Status:` line to `completed`. If tasks remain, leave the status at `in-progress` and say
 which — do not close a plan whose checkboxes are unticked.
-  ```
