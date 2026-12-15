@@ -172,7 +172,7 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "f98b3b9cd822be4366812415b1c9f09f0dd34e221f8a62520875e19ad63091c7",
+    ".claude-plugin/plugin.json": "1f3536f1660f6c1848c5a8cd1a1a8ee90a5b1c661556f5e7af7cbb133cfccd11",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "3a2051c984c080afbeb2775952ac12f13bc0b9e22d5c7be66eee7718ec26c0c3",
     "scripts/audit-scan.py": "1681bea45df7e9ea91e1605d4a0c48bca7f6c30282c3aef6e15983a25a898e4c",
@@ -194,7 +194,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "8add8a2d81fe635762af7ca4558a513e6fa402b5",
+  "source_commit": "0c656b913cfaee4bd5fcd1510309ea5d8cbd590a",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }

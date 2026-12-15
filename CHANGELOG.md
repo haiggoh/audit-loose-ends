@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.17.0] — 2026-12-15 — the follow-up store is optional, and next-session suggestions are recorded
+
+### Changed
+
+- **Waypoints is now a *soft* dependency at every surface, not just in prose.** The SessionStart
+  nudge previously hardcoded `waypoints.py done/resolve/prune/triage` into the text it injects into
+  every session on every machine, then told the reader to probe first — by which point the words
+  were already in context. `hooks/nudge.sh` now probes `command -v waypoints.py` in bash and builds
+  the clause only when the CLI resolves. A machine with waypoints emits byte-identical text to
+  0.16.5 (verified by diffing the emitted clause, not by reading the source).
+- **The skill body no longer names the store at all.** It cannot: a skill body is loaded whole into
+  context on every machine, and even `command -v waypoints.py` names the CLI. So step 6 reads the
+  scanner's `follow-up store:` verdict instead, and every store command moved verbatim into
+  `skills/audit-loose-ends/references/waypoints.md` — read only after the verdict names a store.
+  The 13 assertions that pinned the old inline prose were repointed at that file, not deleted, so
+  the store-present behaviour stays pinned. 22 mentions → 0 in the body.
+- **`audit-scan.py` prints the store verdict** (`follow-up store: <name> | none`) and so decides the
+  body's behaviour rather than prose deciding it. Its "WAYPOINTS COMMANDS RUN" section was already
+  conditional, so no empty-section leak existed.
+
+### Added
+
+- **The closing report offers to record "Next session" suggestions.** These were listed and then
+  written down nowhere, unlike the rest of the wrap. The block now offers each one as a store item
+  when one is installed, otherwise a `project` memory in that project's memory directory carrying
+  the suggestion and the session that raised it. Nothing is saved until the user accepts; closing
+  one later needs `--evidence` or a stated verdict, never a bare `rm`.
+- **`tests/test_no_waypoints_in_shipped_prose.sh`** — the whole-repo receipt. It checks static prose
+  by grep but *executes* the nudge and the scanner under a PATH scrub and checks their output,
+  because their source legitimately contains the store's name inside a gated clause. Both lanes
+  carry a planted positive proving the scrub works.
+
+### Fixed
+
+- **`tests/test_audit_scan.py` printed `FAIL` and still exited 0.** Its exit block sat at line 1816,
+  but the "wave 6" tests were appended after it, so their failures were invisible to the gate — a red
+  run would have shipped green. The block moved to EOF; verified with a planted failure before
+  (exit 0) and after (exit 1).
+- The absent-lane leak assertion was rescoped to the scanner's *labels*: the digest legitimately
+  prints the transcript's path and branch, and a checkout whose name contains the substring made the
+  whole-digest check depend on where the repo lives.
+
+### Portability
+
+- `skills/audit-loose-ends/references/waypoints.md` added to `COPY_FILES`, so the store's
+  instructions ship in the portable bundle. Without it the present lane would have silently lost its
+  command reference (the failure observation 0265 records).
+
 ## [0.16.5] — 2026-12-15 — durable-write keeps the Write text, drops its path-only receipt
 
 ### Fixed
