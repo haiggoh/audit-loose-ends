@@ -42,6 +42,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 
 PROJECTS_DIR = os.path.expanduser("~/.claude/projects")
@@ -1112,6 +1113,23 @@ def _section(out, title, rows, empty=None):
         out.append(f"  … {len(rows) - MAX_PER_SECTION} more (--json for all)")
 
 
+# --- the follow-up store verdict ------------------------------------------------------------
+# The audit skill's body must NOT name a store: a skill body is loaded whole into context on every
+# machine, so naming the CLI there leaks it to machines that do not have it. So the scanner probes
+# once and prints the verdict, and the skill's step 6 reads THAT instead of probing for a name it
+# is not allowed to write. This is the only place the store's name is decided.
+def _followup_store():
+    """(name, reference-file path) for the installed follow-up store, or (None, None).
+
+    Probed from PATH, so a machine without the store gets a silent `none` rather than a crash or a
+    stall. The name is deliberately not hardcoded in more than this one place."""
+    if shutil.which("waypoints.py") is None:
+        return None, None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return "waypoints", os.path.join(root, "skills", "audit-loose-ends", "references",
+                                     "waypoints.md")
+
+
 def report(scans, args):
     out = []
     total_raw = sum(s.bytes for s in scans)
@@ -1133,6 +1151,11 @@ def report(scans, args):
             out.append(f"  cc version  {', '.join(sorted(s.versions))}")
         if s.repos:
             out.append(f"  repos       {'; '.join(sorted(s.repos))}")
+        store, store_ref = _followup_store()
+        if store:
+            out.append(f"  follow-up store: {store} — commands in {store_ref}")
+        else:
+            out.append("  follow-up store: none (nothing to reconcile; use the memory route)")
         if s.subagents:
             out.append(f"  subagents   {s.subagents} sidechain record(s)")
         unread = _unread_background_results(s.path)

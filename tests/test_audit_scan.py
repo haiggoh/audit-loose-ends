@@ -1810,11 +1810,6 @@ _r4 = render([
 check("no write or remove command ran either" not in _r4 and "read-only git" in _r4,
       "compound: a tmp redirect still counts as a command that ran a write")
 
-print()
-if _fail:
-    print(f"FAILURES: {_fail}")
-    raise SystemExit(1)
-print("ALL PASS")
 
 
 # ---- wave 6 (2026-12-10): obs 0102 / 0165 / 0183 / 0214 / 0215 ------------------------
@@ -1959,3 +1954,68 @@ for _fn in (test_obs0214_unread_background_results, test_obs0183_forks_detected_
     except AssertionError as e:
         _fail += 1
         print("  FAIL:", _fn.__name__, e)
+
+
+# ---- waypoints as a SOFT dependency: the scanner decides, the prose never names a store ----
+# A skill body is loaded whole into context on every machine, so it cannot probe for a CLI it
+# must not name. The scanner prints the verdict instead, and step 6 reads it. Both halves are
+# pinned: the store's NAME when one is installed, and `none` when it is not.
+
+
+def test_followup_store_verdict_none_when_absent():
+    scrubbed = dict(os.environ, PATH="/usr/bin:/bin")
+    # planted positive: the scrub must actually remove the CLI, or "none" proves nothing
+    check(shutil.which("waypoints.py", path=scrubbed["PATH"]) is None,
+          "scrub removes the store CLI (else the absent verdict is vacuous)")
+    recs = [rec_bash("git status --porcelain"),
+            rec_delta("/tmp/scan-fixture", "/tmp/scan-fixture/PLAN.md")]
+    path = _write("absent-store.jsonl", recs)
+    try:
+        r = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True,
+                           timeout=60, env=scrubbed)
+        out = r.stdout
+        check("follow-up store: none" in out, "verdict reads none when no store is installed",
+              out[:400])
+        # The scanner's own LABELS are the contract, not the whole digest: the digest
+        # legitimately prints the transcript's path and branch, and this worktree and branch
+        # both contain the word ("ale-waypoints", "feat/waypoints-optional"). Asserting on
+        # the whole digest would make the test depend on where the repo happens to live.
+        check("WAYPOINTS COMMANDS RUN" not in out,
+              "absent lane emits no store-command section", out[:400])
+    finally:
+        os.unlink(path)
+
+
+def test_followup_store_verdict_names_it_when_present():
+    if shutil.which("waypoints.py") is None:
+        check(False, "present lane is real: the store CLI resolves on PATH "
+                     "(without it this assertion is vacuous)")
+        return
+    recs = [rec_bash("waypoints.py done abcd1234 --evidence \"commit 1, tests 2\""),
+            rec_delta("/tmp/scan-fixture", "/tmp/scan-fixture/PLAN.md")]
+    path = _write("present-store.jsonl", recs)
+    try:
+        r = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True,
+                           timeout=60)
+        out = r.stdout
+        check("follow-up store: waypoints" in out, "verdict names the installed store", out[:400])
+        check("WAYPOINTS COMMANDS RUN" in out,
+              "the command report still fires when the store is in use", out[:600])
+    finally:
+        os.unlink(path)
+
+
+for _fn in (test_followup_store_verdict_none_when_absent,
+            test_followup_store_verdict_names_it_when_present):
+    try:
+        _fn()
+        print("  PASS:", _fn.__name__)
+    except AssertionError as e:
+        _fail += 1
+        print("  FAIL:", _fn.__name__, e)
+
+print()
+if _fail:
+    print(f"FAILURES: {_fail}")
+    raise SystemExit(1)
+print("ALL PASS")

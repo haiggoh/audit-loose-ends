@@ -61,6 +61,10 @@ COPY_FILES = [
     "hooks/hooks.json",
     "hooks/nudge.sh",
     "skills/audit-loose-ends/SKILL.md",
+    # The follow-up store's reference file. The skill body points at it only after the scanner's
+    # verdict names a store, so it must ship with the bundle or the present lane loses its
+    # instructions (obs 0265: portable bundles have dropped references/ their SKILL.md points at).
+    "skills/audit-loose-ends/references/waypoints.md",
     "skills/harvest-lessons/SKILL.md",
     "scripts/audit-scan.py",
     "scripts/memory-index-audit.py",

@@ -9,31 +9,34 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SKILL="$HERE/../skills/audit-loose-ends/SKILL.md"
+SKILL_REF="$HERE/../skills/audit-loose-ends/references/waypoints.md"
 fail=0
 check() { if [ "$1" = 0 ]; then echo "  ok: $2"; else echo "  FAIL: $2"; fail=1; fi; }
 has() { grep -qF -- "$2" "$SKILL"; check $? "$1"; }
+# The store's prose lives in its own file, read only after Step 0's verdict names a store, so the
+# assertions below are repointed rather than deleted -- the store-present behaviour stays pinned.
+has_ref() { grep -qF -- "$2" "$SKILL_REF"; check $? "$1"; }
 
 [ -f "$SKILL" ]; check $? "SKILL.md exists"
 
-# --- the release half of the waypoints step ---
-has "names the resolve command"                  'waypoints.py resolve'
-has "points at the waiting view"                 'waypoints.py list --waiting'
-has "gives the manual release command"           'waypoints.py triage <id> --clear'
-has "states the done -> resolve -> prune order"  '`done` → `resolve` → `prune`'
+# --- the release half of the follow-up-store step (in its reference file) ---
+has_ref "names the resolve command"                  'waypoints.py resolve'
+has_ref "points at the waiting view"                 'waypoints.py list --waiting'
+has_ref "gives the manual release command"           'waypoints.py triage <id> --clear'
+has_ref "states the done -> resolve -> prune order"  '`done` → `resolve` → `prune`'
 
 # `resolve` is target-done-driven, so the two things it CANNOT do must both be stated, or a reader
 # reasonably assumes running it discharges the whole duty.
-grep -qi 'milestone is descriptive' "$SKILL"; check $? "says the milestone is not evaluated by the CLI"
-grep -qi 'dangling target' "$SKILL";          check $? "covers dangling/stale waiting targets"
-grep -qF 'triage <id> --waiting-on' "$SKILL"; check $? "gives the repoint command for a dangling target"
+grep -qi 'milestone is descriptive' "$SKILL_REF"; check $? "says the milestone is not evaluated by the CLI"
+grep -qi 'dangling target' "$SKILL_REF";          check $? "covers dangling/stale waiting targets"
+grep -qF 'triage <id> --waiting-on' "$SKILL_REF"; check $? "gives the repoint command for a dangling target"
 
 # Releasing must be framed as the SAME defect class as a stale done-flag, not an optional extra --
 # that framing is why it belongs in a reconciliation pass at all.
-grep -qi 'hides work that is ready\|the other way' "$SKILL"; check $? "frames a false block as reconciliation drift"
+grep -qi 'hides work that is ready\|the other way' "$SKILL_REF"; check $? "frames a false block as reconciliation drift"
 
 # --- soft dependency must cover the NEWER subcommand too, not just the CLI's presence ---
-grep -qF 'command -v waypoints.py' "$SKILL"; check $? "the CLI presence probe is still documented"
-grep -qi 'unrecognised-command\|unrecognized-command' "$SKILL"
+grep -qi 'unrecognised-command\|unrecognized-command' "$SKILL_REF"
 check $? "handles a waypoints too old to have resolve"
 
 # --- step 0: scan the transcript rather than resuming the session ---
@@ -62,9 +65,9 @@ grep -qi 'rotat' "$SKILL"
 check $? "names rotation as the remedy once printed"
 
 # --- the standing prune contract must survive this change ---
-has "still documents prune"        'waypoints.py prune'
-has "still documents the archive"  'waypoints.py archive list'
-grep -qi 'never hand-edit\|Do NOT substitute a hand-edit' "$SKILL"
+has_ref "still documents prune"        'waypoints.py prune'
+has_ref "still documents the archive"  'waypoints.py archive list'
+grep -qi 'never hand-edit\|Do NOT substitute a hand-edit' "$SKILL_REF"
 check $? "still forbids hand-editing the store"
 
 # --- the closing report (0.13.17): serve the loose ends, don't ask the user for them ---
@@ -101,4 +104,31 @@ HARVEST="$HERE/../skills/harvest-lessons/SKILL.md"
 grep -qF '| Candidate | Verdict | Where |' "$HARVEST"; check $? "R8 harvest report is one table"
 grep -qF 'Simplified Technical English' "$HARVEST";   check $? "R8 harvest report follows the style rule"
 
-[ "$fail" = 0 ] && echo "ALL PASS" || { echo "FAILURES"; exit 1; }
+# --- waypoints is a SOFT dependency, so its prose lives in its own file, read only after a
+# successful probe. The body must NOT carry the commands: a skill body is loaded whole into
+# context on every machine, so naming the CLI there leaks it to machines that do not have it.
+# These assertions are the reason the split exists; the present-lane ones above are repointed
+# at $SKILL_REF rather than deleted, so the waypoints-present behaviour stays pinned.
+[ -f "$SKILL_REF" ]; check $? "the waypoints extension file exists"
+has_in_ref() { grep -qF -- "$2" "$SKILL_REF"; check $? "$1"; }
+has_in_ref "extension documents done"              'waypoints.py done <id> --evidence'
+has_in_ref "extension documents resolve"           'waypoints.py resolve'
+has_in_ref "extension documents prune"             'waypoints.py prune'
+has_in_ref "extension documents the waiting view"  'waypoints.py list --waiting'
+has_in_ref "extension documents manual release"    'waypoints.py triage <id> --clear'
+has_in_ref "extension documents the archive"       'waypoints.py archive list'
+
+if grep -qiE 'waypoint' "$SKILL"; then
+  check 1 "the skill body itself never names waypoints"
+else
+  check 0 "the skill body itself never names waypoints"
+fi
+# The body cannot probe for a CLI it must not name, so the SCANNER decides and the body reads its
+# verdict. Assert both halves: the body asks for the verdict, and it never names a store itself.
+has "the body asks for the scanner's store verdict" '`follow-up store:`'
+grep -qi 'never name a store' "$SKILL"; check $? "the body forbids naming a store in prose"
+# The extension file is the ONLY place the commands may live, so it must be guarded the same way
+# the body is: a stray copy left in the body would reintroduce the leak this split removes.
+grep -qi 'soft dependency' "$SKILL_REF"; check $? "extension file is marked a soft dependency"
+
+if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILURES"; exit 1; fi
