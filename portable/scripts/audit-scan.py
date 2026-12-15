@@ -2444,6 +2444,12 @@ def main(argv=None):
 
     if args.json:
         print(json.dumps([{
+            # The follow-up store verdict travels with the structured facts too. It is the
+            # mechanism by which the soft dependency is decided, so a machine-readable consumer
+            # that lacked it would silently conclude "no store" on every question -- the same
+            # class of wrong answer the printed verdict exists to prevent.
+            "followup_store": (_followup_store()[0] or "none"),
+            "followup_store_ref": _followup_store()[1],
             "transcript": s.path, "bytes": s.bytes, "records": s.lines,
             "unparseable": s.bad_lines, "unusable": s.odd_records,
             "session_ids": sorted(s.session_ids), "first": s.first_ts, "last": s.last_ts,

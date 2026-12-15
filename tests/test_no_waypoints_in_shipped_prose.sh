@@ -15,6 +15,15 @@
 #
 # Both generated-text lanes carry a planted positive proving the scrub actually removes the CLI;
 # without it, an "absent" result is indistinguishable from a broken check.
+#
+# SCOPE, stated because a guarantee it does not give is worse than no guard: this checks the
+# plugin's OWN text -- its prose, its labels, its hook output. It does NOT, and cannot, check what
+# an audited TRANSCRIPT contains. A session that discussed the store will make the digest quote it,
+# and that is a correct report of what happened, not the plugin naming a store to a machine that
+# lacks one. Extending the check to the whole digest would make it impossible to pass (any session
+# about the store trips it) while also suppressing real findings. The residual leak surface the
+# review named -- unbacked-claim lines, durable paths, quoted commands -- is therefore OUT OF SCOPE
+# BY DESIGN, and the deliberate boundary is the record of that decision.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
