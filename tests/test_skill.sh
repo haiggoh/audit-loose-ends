@@ -131,4 +131,16 @@ grep -qi 'never name a store' "$SKILL"; check $? "the body forbids naming a stor
 # the body is: a stray copy left in the body would reintroduce the leak this split removes.
 grep -qi 'soft dependency' "$SKILL_REF"; check $? "extension file is marked a soft dependency"
 
+# --- the closing report OFFERS to record next-session suggestions (spec 2026-12-15) ---
+# These were listed and then dropped: the wrap named them and nothing wrote them down. The fix is an
+# OFFER, not a write -- the user accepts, and only then does a record exist.
+# Substrings are chosen to survive line wrapping and the repo's own 1500-word skill budget: assert
+# the distinctive fragment, not a sentence that a re-flow would break.
+has "offers to record next-session suggestions"  'Offer to record'
+has "names the memory destination"               'memory directory'
+has "never writes a suggestion unaccepted"       'Nothing is saved until'
+# Closing one later must carry a verdict: an archive entry is read as a resolution, so a bare rm
+# manufactures history (obs 0267).
+has "closing needs a verdict, not a bare rm"     'bare `rm`'
+
 if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILURES"; exit 1; fi
