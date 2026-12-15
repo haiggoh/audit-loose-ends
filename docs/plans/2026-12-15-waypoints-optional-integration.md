@@ -16,7 +16,8 @@ and when it IS installed, behave exactly as it does today — plus offer the clo
 **Architecture:** One skill, one probe, one extension file. Each surface that can mention waypoints is
 gated at the layer that GENERATES its text: `hooks/nudge.sh` builds the waypoints clause only after a
 bash-level `command -v waypoints.py`; `skills/audit-loose-ends/SKILL.md` step 6 probes and then reads
-`skills/audit-loose-ends/waypoints.md` (the entire waypoints command reference, moved verbatim);
+`skills/audit-loose-ends/references/waypoints.md` (the entire waypoints command reference, moved
+verbatim);
 `scripts/audit-scan.py` prints a `follow-up store:` verdict in its header so the body's behaviour is
 decided by the script, not by prose. A second skill copy is rejected — see "Decisions".
 
@@ -133,6 +134,7 @@ Write these three sentences into the task log before any edit, then run the disc
   ```sh
   git -C ~/ClaudeWorkspace/audit-loose-ends add docs/plans/2026-12-15-waypoints-optional-integration.md
   git -C ~/ClaudeWorkspace/audit-loose-ends commit -m "docs(plan): waypoints as an optional integration + recording next-session suggestions"
+  ```
 
 ---
 
