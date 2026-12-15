@@ -32,7 +32,7 @@ through the same extractor, including a mid-turn `queue-operation` example — a
 fails unless every one of them fires. Since 0.13.13 there were six reported classes
 (guard-block added, plus a golden recall scenario); since 0.16.3 there are **seven**:
 `durable-write` covers writes to lesson-shaped durable surfaces (memory/observation-log
-`*.md`, playbook Pitfalls edits, store-mutating `waypoints.py` commands) which previously
+`*.md`, playbook Pitfalls edits, store-mutating follow-up-store commands) which previously
 surfaced only as a RECALL GAP line. The corpus covers all seven. In `--lessons` output, a
 zero in a class the corpus cannot fire prints UNKNOWN, not 0.
 

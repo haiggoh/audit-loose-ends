@@ -19,22 +19,21 @@ At session start it injects a **model-only** one-line reminder (no user-facing b
 fires the reconciliation when:
 - you signal a wrap-up — "wrap up", "audit", "tidy up", "close out" — or
 - the session **created or changed durable records** (memories, project notes, reminders/crons, the
-  task list, or the [`waypoints`](https://github.com/haiggoh/waypoints) store).
+  task list, or a follow-up store — see [Optional integrations](#optional-integrations)).
 
 It is **not length-based**: a long read-only task needs no audit; a short task that closed a tracked
 to-do does. The procedure (in `skills/audit/SKILL.md`) scans each surface, distinguishes a
-*historical completion record* (keep) from a *stale pending flag* (fix), marks finished items done
-(`waypoints.py done <id> --evidence "commit <sha>, tests N/N"` or `--no-evidence "superseded by <id>"`), prunes the closed pile into the archive, **releases any `waiting`
-waypoint whose block is gone**, captures genuinely-open follow-ups as waypoints, and confirms
-touched repos are clean.
+*historical completion record* (keep) from a *stale pending flag* (fix), closes finished items with
+evidence in whichever surface holds them, captures genuinely-open follow-ups, and confirms touched
+repos are clean.
 
 Pruning and releasing are the same duty in two directions: pruning clears finished work *out* of
-the live store, releasing clears a false block *off* unfinished work. `waypoints.py resolve` does
-the mechanical half — it releases items whose target is `done` — but it reads the target's done
-flag, never the milestone written next to it. So the audit pass also reads `list --waiting` and
-judges each milestone by hand, releasing with `triage <id> --clear` when the milestone has landed
-even though its target has not. A waypoint parked on a condition that was met is presented as
-nothing-to-do while being ready to start, which is worse than a stale done-flag.
+the live store, releasing clears a false block *off* unfinished work. The mechanical half releases
+items whose target is done — but it reads that flag, never the milestone written next to it. So the
+audit pass also reads the parked list and judges each milestone by hand, releasing it with an
+explicit clear command when the milestone has landed even though its target has not. An item parked
+on a condition that was met is presented as nothing-to-do while being ready to start, which is worse
+than a stale done-flag.
 
 ### The deterministic verdict gate (`scripts/verify-state.py`)
 
@@ -94,12 +93,13 @@ Step 0 of the procedure, and the reason a long session is affordable to audit at
 scripts/audit-scan.py                                # THIS session, identified from CLAUDE_CODE_SESSION_ID
 scripts/audit-scan.py --exclude "$CURRENT" --last 3   # skip the live session
 scripts/audit-scan.py --all-projects --since 2026-09-01
-scripts/audit-scan.py --quote 'waypoints.*done' --budget 3000
+scripts/audit-scan.py --quote 'done --evidence' --budget 3000
 ```
 
 It streams the raw session JSONL from **outside** and prints a few KB: the durable records modified
-grouped by surface (memory / plans / waypoints / CLAUDE.md / settings / hooks / automation), the
-waypoints commands run, commits and pushes and tags and releases condensed to repo-plus-subject,
+grouped by surface (memory / plans / follow-up store / CLAUDE.md / settings / hooks / automation),
+the follow-up-store commands run, commits and pushes and tags and releases condensed to
+repo-plus-subject,
 automation that was actually *changed* rather than merely inspected, the task list's end state, and a
 **GAPS** section naming what it cannot know. Read-only, and it prints its own compression ratio so
 the saving is measured rather than claimed — about **600× on a 4.8 MB transcript**.
@@ -173,10 +173,28 @@ protection rejected this file** when the shapes were literal, reading the synthe
 a leaked credential, and the test suite enforces it — scanning the corpus with `--no-corpus-skip`
 must report zero token hits.
 
+## Optional integrations
+
+This plugin has **no hard dependency on any other**. Each integration is probed at run time and the
+plugin stays silent about it when it is not installed — the reconciliation never names a store the
+machine does not have, and the closing report falls back to project memories when none is there.
+
+- **[waypoints](https://github.com/haiggoh/waypoints)** — a follow-up store. When it is installed,
+  the audit pass closes its items with evidence, prunes the archive, and releases falsely-parked
+  `waiting` items. When it is not, the same pass saves the same follow-ups as `project` memories
+  instead. Every command and contract lives in
+  `skills/audit-loose-ends/references/waypoints.md`, which the skill reads only after the probe
+  succeeds — so the two paths cannot drift apart.
+- **task-observer** — the skill-observation log. Probed the same way, and the nudge adds its
+  reminder only when the skill is present without its own hook.
+
+Nothing here is configured: absence is the default and costs nothing.
+
+
 ## Relationship to the siblings
 
-- **waypoints** — *stores* the open items; `audit-loose-ends` *maintains* that store (one of the surfaces it
-  reconciles). waypoints saves; audit checks.
+- **a follow-up store** (`waypoints`, optional) — *stores* the open items; `audit-loose-ends`
+  *maintains* that store when one is installed, and falls back to project memories when none is.
 - **no-hidden-changes** — reconciles a *rule* against your setup **once, at first run**; `audit-loose-ends`
   reconciles your *records* **recurringly, at wrap-up**. Same verb family, different trigger + target.
 - **resume-interrupted** — recovers an *accidentally* cut-off session; `audit-loose-ends` tidies the records of

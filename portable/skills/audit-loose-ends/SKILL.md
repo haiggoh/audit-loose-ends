@@ -138,6 +138,11 @@ an empty block.
    **safe to close** (how).
 3. **Next session** — only NEW suggestions, a natural continuation of this work;
    never generic backlog. A step already agreed or deferred belongs in Open, never here.
+   **Offer to record each one**: an item in the store Step 0 named, otherwise a `project` memory in
+   that project's memory directory (`~/.claude/projects/<project>/memory/`) carrying the suggestion
+   and the session that raised it. **Nothing is saved until the user accepts** — a declined
+   suggestion is written to no store. Closing one later needs `--evidence` or a stated verdict, never
+   a bare `rm` (memory: report-is-not-a-fix).
 
 **All-clear** only when the work is finished and blocks 1–2 are empty: one line of receipts (tests,
 repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only),
