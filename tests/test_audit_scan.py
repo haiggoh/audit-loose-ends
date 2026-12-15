@@ -1209,6 +1209,33 @@ try:
 finally:
     os.unlink(dw_path)
 
+# 0.16.4: the excerpt carries the WRITTEN text for every write tool (Write=content,
+# MultiEdit=edits[].new_string), so a harvester can tell "already recorded" without --quote.
+print("== 0.16.4: durable-write excerpts carry the written text (Write, MultiEdit) ==")
+_mem = "/home/fixture/.claude/projects/p/memory/"
+dw2 = [
+    {"type": "assistant", "timestamp": "2026-12-14T20:00:00Z", "sessionId": "dw2",
+     "message": {"content": [{"type": "tool_use", "id": "w1", "name": "Write",
+         "input": {"file_path": _mem + "write-probe.md", "content": "DW-WRITE-BODY lesson"}}]}},
+    {"type": "assistant", "timestamp": "2026-12-14T20:00:01Z", "sessionId": "dw2",
+     "message": {"content": [{"type": "tool_use", "id": "w2", "name": "MultiEdit",
+         "input": {"file_path": _mem + "multi-probe.md",
+                   "edits": [{"old_string": "a", "new_string": "DW-MULTI-ONE"},
+                             {"old_string": "b", "new_string": "DW-MULTI-TWO"}]}}]}},
+]
+with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+    for r_ in dw2:
+        fh.write(json.dumps(r_) + "\n")
+    dw2_path = fh.name
+try:
+    r = run_audit([dw2_path, "--lessons"])
+    check("DW-WRITE-BODY" in r.stdout, "a Write's content appears in the durable-write excerpt")
+    check("DW-MULTI-ONE" in r.stdout and "DW-MULTI-TWO" in r.stdout,
+          "a MultiEdit's new_strings appear in the durable-write excerpt")
+    check("2 durable-writes" in r.stdout, "both writes are counted")
+finally:
+    os.unlink(dw2_path)
+
 # --------------------------------------------------------------------------- 0.12.1 precision (obs 0038)
 print("== 0.12.1: a self-correction needs an OWNED failure + a reversal, not one token ==")
 # MEASURED 2026-10-24 (obs 0038): 13/13 "self-corrections" in one session were the agent's

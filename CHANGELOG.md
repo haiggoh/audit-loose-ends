@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.4] — 2026-12-15 — harvest-lessons recognises already-recorded durable-writes
+
+### Fixed
+
+- **`durable-write` excerpts now carry the written text for every write tool.** `Write` stores its
+  text in `content` and `MultiEdit` in `edits[].new_string`, so both printed an empty payload;
+  only `Edit` showed text. The excerpt also uses the file's basename, so a long memory-dir path no
+  longer eats the 160-character budget. A harvester can now see what was written without a second
+  `--quote` call. Pinned by three new checks in `tests/test_audit_scan.py` (red on 0.16.3).
+
+### Changed
+
+- **`harvest-lessons` has an "Already recorded" disposition for `durable-write` candidates** and a
+  new **recorded** report verdict: the write is the record, so confirm it states a lesson and write
+  nothing new. This stops a session's own memory/waypoint write from being promoted a second time.
+
 ## [0.16.3] — 2026-12-14 — New lesson class `durable-write`; RECALL GAP retired
 
 ### Added
