@@ -172,10 +172,10 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "f2f27f5c18d11a0a7319714d1abde99b9bd3467e1da1db0c32cda3f0d62c389a",
+    ".claude-plugin/plugin.json": "d6062f7930e4527a21d3da07b51a24362fa9dcea4d16c9a5c2473b6e711cda82",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "92e1c32be8d34aead0908980da5ed47ad312d0fadddd842bbc7ab53b469053f7",
-    "scripts/audit-scan.py": "24a1186f4cba40fdfb875061cdc84004b8925358e02b4435a182d0e7d5ca9322",
+    "scripts/audit-scan.py": "a42fa5e4042ba224bcdb0ccd258be2a1ef65062d1b468987aea01b891325c94b",
     "scripts/memory-index-audit.py": "ab24846b95c1a51dd4dbf00a60d9e6ffa4003dbf42189f6c6530b0798c30a11a",
     "scripts/memory-index-reviewed.txt": "1ddc10ba369ed50c6547634b6baf9bdbf131dc4c2293c4dc680b5dda3b117734",
     "scripts/observation-log.py": "4e05ca2026ca619086a7f7cc76eb0a6d63020d517f58c4fb24ea9f79043e532e",
@@ -193,7 +193,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "e2bdfca997d255df16d4e07f6de2a67895ba94b9",
+  "source_commit": "7ba5625ef9fc3b9ef58ceaa25d618e21142ae987",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }
