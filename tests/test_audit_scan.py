@@ -619,6 +619,16 @@ check(_UNBACKED not in render([rec_say("The flake is tracked on waypoints."),
                                rec_bash('python3 "$HOME/bin/waypoints.py" edit foo --point x')]),
       "a quoted script path before edit still backs the claim")
 
+# 2026-12-16 (session 66e72e66): a waypoint call sharing ONE command with a read-only git
+# segment (`git status --porcelain | head; waypoints.py add ...`) was swallowed by the
+# readonly-git early return — the digest lost the add and the UNBACKED gap fired on a TRUE claim.
+_MIXED = "git status --porcelain | head -1; waypoints.py add \"the t\" --point p"
+check("waypoints.py add" in render([rec_bash(_MIXED)]),
+      "a waypoints add sharing its command with a read-only git segment reaches the digest")
+check(_UNBACKED not in render([rec_say("Recorded as a 🧭 waypoint for the next pass."),
+                               rec_bash(_MIXED)]),
+      "a claim backed by an add that shares its command with read-only git stays silent")
+
 # A relative path must resolve against the cwd IN EFFECT, not the session's most common one.
 # Found by dogfooding: the digest named cost-tracker/scripts/audit-scan.py, a file in neither
 # repo, because the session's dominant cwd was the other project. Inventing a path is worse than

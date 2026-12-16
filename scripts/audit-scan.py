@@ -920,8 +920,14 @@ class Scan:
         self._mine_heredoc_writes(cmd)
         produced = (len(self.shell_writes) + len(self.shell_removes)
                     + len(self.heredoc_writes)) > n_before
+        # A tracked category call (waypoints, automation, plugin, destructive -- ANY of them,
+        # not only the git- ones) means the command did something worth reporting even when a
+        # read-only git segment shares the line. The early return used to exempt the git-
+        # categories only, so `git status --porcelain | head; waypoints.py add ...` swallowed
+        # the whole category loop: the digest lost the add and the UNBACKED gap fired on a
+        # true claim (2026-12-16, session 66e72e66).
         if GIT_READONLY.search(probe) and not produced and not any(
-                p.search(probe) for k, p in CMD_PATTERNS if k.startswith("git-")):
+                p.search(probe) for _, p in CMD_PATTERNS):
             self.readonly_git += 1
             return
         subj = _subject_of(cmd)
