@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.17.1] — 2026-12-16 — a waypoint call sharing a command with read-only git reaches the digest
+
+### Fixed
+- **A waypoint (or automation / plugin / destructive) call sharing ONE shell command with a
+  read-only git segment reaches the digest again.** The readonly-git early return exempted only
+  the git- categories, so a compound like `git status --porcelain | head -1; waypoints.py add …`
+  was classified "read-only, changed nothing" and skipped the whole category loop: the digest
+  lost the add, and the UNBACKED-waypoint-claim gap fired on a TRUE claim (2026-12-16, session
+  66e72e66: the digest said "no waypoints add/edit ran this session" while the store held the
+  new item — caught because the reader knew otherwise and checked the store directly). Any
+  `CMD_PATTERNS` category now exempts the command from the early return; a pure
+  `git status | head` still counts as read-only.
+- Tests: both new checks red-first on the real fixture shapes; the full script suite passes
+  (392 checks).
+
 ## [0.17.0] — 2026-12-15 — the follow-up store is optional, and next-session suggestions are recorded
 
 ### Changed
