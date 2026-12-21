@@ -172,7 +172,7 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "8c1f4748dd8bc5254ceece86520022148cad60d15d36a6b3a6e88c964c0f87fe",
+    ".claude-plugin/plugin.json": "5cd16ad422b90acd617053e760f6d705844430fda6d2392ab0e639dc6da480d6",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "3a2051c984c080afbeb2775952ac12f13bc0b9e22d5c7be66eee7718ec26c0c3",
     "scripts/audit-scan.py": "a0686da852c224fa785613030559a1c477da6e13960c6731c2f37a309447ca1c",
@@ -183,9 +183,9 @@
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
     "scripts/verify-state.py": "37f07be7e5c2dd69a0c840a0897f77f614add62a021bd8e19f20da667b2f20fb",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
-    "skills/audit-loose-ends/SKILL.md": "56b2aadc3884923a6e88ef67f71a8512ff7a22dd8a85689b378b8d12b886f6d1",
+    "skills/audit-loose-ends/SKILL.md": "36ed69c29354844678f726a1c669b496c49d7f86ed2d0d04e7edfefa90e95d56",
     "skills/audit-loose-ends/references/waypoints.md": "594980279974eff9e59d50b9bc5a56ba62f5836e16c2a61a3a4c500c3b2f0a6f",
-    "skills/harvest-lessons/SKILL.md": "beb1dc5add9da44091e4dbfd3c2927dee5efd76559a0c137a3c993b8bcbd1cb0",
+    "skills/harvest-lessons/SKILL.md": "6b0df7308797bc764564038a966ba04085d64e30c34920a604dab2c6170c577e",
     "tests/fixtures/lessons-corpus.txt": "30a90665e7345b73b88d95bdd18d1d6aa6c4dd745d5fae4d93522f0713e87a00",
     "tests/fixtures/lessons-scenarios/correction--answer-note.jsonl": "cd22629cabb366dc7d6c6a266b12a68c3717f80878534522cb92023ca65a1d21",
     "tests/fixtures/lessons-scenarios/correction--queue-operation.jsonl": "5a50711e427470939a7eed8f0b75f824b42621a00e9323fa9bf8630c822164f6",
@@ -194,7 +194,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "207af9989c7c21c5b1d2e8859f353ec56bfbc33c",
+  "source_commit": "3ea9bb72f381912fe69227dcc74412913a40e487",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }

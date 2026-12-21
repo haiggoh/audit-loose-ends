@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.17.3] — 2026-12-21 — the keyword wrap is the full close-out
+
+### Changed
+- **A wrap keyword — "wrap", "wrap up", "wrap it up" or "let's wrap" typed as a standalone closing
+  signal — now runs the full close-out by default (user spec 2026-12-21, the "extend wrap" plan).**
+  Three wrap-only defaults flip on that trigger only, each replacing an ask-first one:
+  - **harvest-lessons RUNS** under its stated budget instead of being offered (Step 0 candidates);
+  - **Open and Next-session items are RECORDED durably** in their home (the follow-up store Step 0
+    named, a project memory, the owning session) instead of only named or offered — the 2026-12-15
+    offer stays the rule for every non-keyword trigger ("audit", "tidy up", a bare `/audit-loose-ends`,
+    the records-changed condition), and a declined item is still written nowhere;
+  - a new **Deliver** block serves concurrent peers and walled parents: state their work depends on
+    and corrections to stale beliefs go out now, through the channel that reaches them — the user
+    is never the message bus; earlier messages whose facts moved are refreshed or retracted. A
+    walled session is one parked behind a budget or rate wall holding unfinished state.
+- All-clear now also requires the Deliver block empty (blocks 1–3).
+- The skill description names the bare wrap keywords so "wrap" alone triggers the skill; the
+  manual-install template documents the same behavior.
+- Tests: the 2026-12-15 offer-only pins are re-scoped to the non-keyword lane; the three wrap-only
+  defaults, the Deliver duty and the harvest-by-default trigger are pinned; suite green (see the
+  release receipt).
+- Skill-body size: 1564 → 1691 words against the 1500 budget (already over before this change);
+  the growth buys the three standing defaults above. Further lean-down would move safety content
+  out of the body — deliberately not done here.
+- Shipped as 0.17.3 after a peer release took 0.17.2 first (same day, disjoint fixes; rebase
+  clean apart from the shared version surfaces).
+
 ## [0.17.2] — 2026-12-21 — --session resolves space-containing cwds; the no-match error names the dir it searched
 
 ### Fixed

@@ -103,6 +103,7 @@ has "R11 the wrap runs verify-state on the scanned repos" '"$CLAUDE_PLUGIN_ROOT/
 HARVEST="$HERE/../skills/harvest-lessons/SKILL.md"
 grep -qF '| Candidate | Verdict | Where |' "$HARVEST"; check $? "R8 harvest report is one table"
 grep -qF 'Simplified Technical English' "$HARVEST";   check $? "R8 harvest report follows the style rule"
+grep -qF 'runs it by default' "$HARVEST"; check $? "harvest runs by default on a keyword wrap"
 
 # --- waypoints is a SOFT dependency, so its prose lives in its own file, read only after a
 # successful probe. The body must NOT carry the commands: a skill body is loaded whole into
@@ -131,16 +132,29 @@ grep -qi 'never name a store' "$SKILL"; check $? "the body forbids naming a stor
 # the body is: a stray copy left in the body would reintroduce the leak this split removes.
 grep -qi 'soft dependency' "$SKILL_REF"; check $? "extension file is marked a soft dependency"
 
-# --- the closing report OFFERS to record next-session suggestions (spec 2026-12-15) ---
-# These were listed and then dropped: the wrap named them and nothing wrote them down. The fix is an
-# OFFER, not a write -- the user accepts, and only then does a record exist.
+# --- two modes (0.17.3, spec 2026-12-21): a keyword wrap is the FULL close-out ---
+# "wrap" / "wrap it up" / "let's wrap" typed standalone must flip three defaults, not just label
+# them: harvest-lessons RUNS (not offers), Open/Next-session items are RECORDED (not named or
+# offered), and peer/walled-parent state is DELIVERED (the user is never the message bus).
+has "the two modes are named"                     'keyword wrap'
+has "keyword wrap runs harvest-lessons"           'run it instead of offering'
+has "open items recorded durably at keyword wrap" 'record the item in its home durably'
+grep -qi 'walled' "$SKILL"; check $? "covers walled parents (parked behind a budget wall)"
+has "the deliver duty is stated"                  'never the message bus'
+has "description names the bare wrap keyword"     "\"let's wrap\""
+
+# --- the closing report records next-session suggestions (two-mode spec 2026-12-21) ---
+# 0.17.0 listed suggestions and nothing wrote them down; the 2026-12-15 fix made the wrap OFFER.
+# The keyword wrap now goes further and RECORDS by default (user spec 2026-12-21: acted upon, not
+# asked) -- the offer stays the rule for every NON-keyword trigger, and both halves are pinned.
 # Substrings are chosen to survive line wrapping and the repo's own 1500-word skill budget: assert
 # the distinctive fragment, not a sentence that a re-flow would break.
-has "offers to record next-session suggestions"  'Offer to record'
-has "names the memory destination"               'memory directory'
-has "never writes a suggestion unaccepted"       'Nothing is saved until'
+has "keyword wrap records next-session suggestions" 'Record each one'
+has "non-keyword triggers still offer"              'On other triggers, offer'
+has "names the memory destination"                  'memory directory'
+has "nothing saved unaccepted on non-keyword"       'Nothing is saved until'
 # Closing one later must carry a verdict: an archive entry is read as a resolution, so a bare rm
 # manufactures history (obs 0267).
-has "closing needs a verdict, not a bare rm"     'bare `rm`'
+has "closing needs a verdict, not a bare rm"        'bare `rm`'
 
 if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILURES"; exit 1; fi

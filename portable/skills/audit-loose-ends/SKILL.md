@@ -1,13 +1,13 @@
 ---
 name: audit-loose-ends
-description: Use to reconcile durable records at the end of a task or session so nothing is left stale — invoke when the user signals a wrap-up ("wrap up", "audit", "tidy up", "close out"), or whenever a session has created or changed durable records (memories, project notes, reminders/crons, the task list, or a follow-up store) and you're about to stop. Scans those surfaces for anything redundant, orphaned, or falsely still-flagged as to-do when it's actually done, and fixes it.
+description: Use to reconcile durable records at the end of a task or session so nothing is left stale — invoke when the user signals a wrap-up ("wrap", "wrap up", "wrap it up", "let's wrap", "audit", "tidy up", "close out"), or whenever a session has created or changed durable records (memories, project notes, reminders/crons, the task list, or a follow-up store) and you're about to stop. Scans those surfaces for anything redundant, orphaned, or falsely still-flagged as to-do when it's actually done, and fixes it. A wrap keyword ("wrap", "wrap it up", "let's wrap") runs the full close-out — lessons harvested by default, state delivered to peers and walled parents, follow-ups recorded durably.
 ---
 
 # audit — reconcile durable records so nothing goes stale
 
-The recurring **end-of-task reconciliation** that keeps records honest: after work happens, its
-*records* drift — a finished task still flagged "pending", a note describing a shipped plan, a
-follow-up nobody tracked. (Distinct from **no-hidden-changes**, a one-time first-run rule audit.)
+The recurring **end-of-task reconciliation**: after work happens its *records* drift — a finished
+task still flagged "pending", a shipped plan still described as open. (Distinct from
+**no-hidden-changes**, a one-time first-run rule audit.)
 
 ## When it applies
 
@@ -16,6 +16,17 @@ Trigger when **either**: the user signals a wrap-up ("wrap up", "audit", "tidy u
 follow-up store) — especially work that completed something a record still flags as pending.
 NOT length-based; tie-breaker: *"did this change persistent state or finish something a record
 calls open?"*
+
+## Two modes: keyword wrap vs explicit audit
+
+A **keyword wrap** — the user types "wrap", "wrap up", "wrap it up" or "let's wrap" as a
+standalone closing signal — is the FULL close-out: this procedure plus three wrap-only defaults
+— run harvest-lessons under its stated budget (Step 0), record each Open and Next-session item
+durably in its home now (Closing report), deliver state to peers and walled parents (Deliver).
+Any other trigger (a bare `/audit-loose-ends`, "audit", "tidy up", "close out", records changed)
+keeps the conservative defaults: offer, propose, leave the user as the messenger. A "walled"
+session is one parked behind a budget or rate wall, still holding unfinished state. A declined
+item is still written nowhere — default means act unasked, never against a stated no.
 
 ## Step 0: scan the transcript, don't resume the session
 
@@ -30,11 +41,11 @@ commands, commits/tags/releases, automation actually *changed*, and GAPS. **It t
 the change is correct. It is not a substitute for the surface checks: Steps 1–8 are still the looking.
 
 Read `DURABLE RECORDS MODIFIED` (backed by a change record) with more confidence than
-`DURABLE RECORDS WRITTEN BY A SHELL COMMAND` (inferred from a `>`/heredoc/`sed -i`/`tee` command
-that may have failed or only named the path — confirm before acting).
+`DURABLE RECORDS WRITTEN BY A SHELL COMMAND` (a `>`/heredoc/`sed -i`/`tee` that may have failed —
+confirm before acting).
 
 **Lesson candidates.** The scanner prints a `lessons: N candidates (…)` summary line; if N>0, offer
-harvest-lessons once (~N×1.5K budgeted). UNKNOWN in a class is not a zero; `--self-test` must fire
+harvest-lessons once (~N×1.5K budgeted) — on a keyword wrap run it instead of offering. UNKNOWN in a class is not a zero; `--self-test` must fire
 all seven classes (0.16.3 added `durable-write`: writes to lesson-shaped durable surfaces —
 memory/observation-log files, playbook Pitfalls edits, follow-up-store commands).
 
@@ -44,8 +55,8 @@ runtime-computed target, non-Python bodies — cross-check with `ls -lt` over th
 by the printed session span.
 
 Run the scan on an ordinary wrap too: after a compaction your record of the early session is gone,
-the transcript's is not. Audit a big session from a FRESH session reading only the digest. On a
-disagreement the digest is right about *what happened*, you about *what it meant*.
+the transcript's is not. Audit a big session from a FRESH session reading only the digest — on
+disagreement it is right about *what happened*, you about *what it meant*.
 
 When the digest raises a question, quote just the thread:
 
@@ -72,11 +83,10 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    ```sh
    "$CLAUDE_PLUGIN_ROOT/scripts/observation-log.py" --open
    ```
-   Review each OPEN entry — action it or resolve it. In the per-file layout edit only that one
-   file's frontmatter (`status`, `resolved`, `resolution`); in a legacy `log.md` mark it
-   ACTIONED/DECLINED with the date. A `shard` line means two logs observe the same skills — report
-   it. Entries are PROPOSALS, never authoritative state: promoting one into a durable rule is
-   approval-gated.
+   Review each OPEN entry — action it or resolve it (per-file layout: edit only that file's
+   frontmatter `status`/`resolved`/`resolution`; legacy `log.md`: mark ACTIONED/DECLINED with the
+   date; a `shard` line = two logs observe the same skills — report it). Entries are PROPOSALS,
+   never authoritative state: promoting one into a durable rule is approval-gated.
 6. **Follow-up store** (SOFT DEPENDENCY): Step 0's digest prints a `follow-up store:` line. When it
    names a store, it also names the file that documents that store's commands — read it and follow
    it. When it prints `none`, skip silently: there is no store to reconcile, and the memory route in
@@ -93,27 +103,22 @@ For *reasoning*, not *changes*, use `cc-transcript`.
    `--explain-filtered` shows near-misses; `--self-test` proves no false negatives;
    `password=`/`token=` hits are report-only without `--include-assignments`. A printed response
    body can leak a credential too (a ttyd `/token` route returns base64 user:pass — base64
-   survives a glance) — test auth by STATUS (`curl -o /dev/null -w '%{http_code}'`), never by content. A key found only in a LOCAL transcript (or the inference gateway the session already
-   talks to) was not leaked: say so once, then drop it; rotate only on PUBLIC exposure (a repo, a website,
-   a shared doc). Committed fixtures hold key TEMPLATES, never literals. Never print a secret then scrub
-   it — filter by NAME before emitting any value.
+   survives a glance): test auth by STATUS (`curl -o /dev/null -w '%{http_code}'`), never by content. A key found only in a LOCAL transcript was not leaked: say so once, then drop it; rotate only on PUBLIC exposure (a repo, a website, a shared doc). Committed fixtures hold key TEMPLATES, never literals; filter by NAME before emitting any value.
 8. **Local record repos** (`$RECORD_REPOS`, default `~/.claude/plans/`) — SOFT DEPENDENCY: probe
    `command -v git` first; absent → skip silently. If a git repo, at wrap-up run
-   `redact-secret.py --scan-only` on the changed files FIRST, then commit by path (NUL-delimited),
-   never add a remote, never push; skip files modified in the
-   last ~2 minutes and name them (another session may be writing). If the dir
-   is NOT a repo, on FIRST invocation explain the benefit in 2–3 lines and ask via
+   `redact-secret.py --scan-only` on the changed files FIRST, then commit by path (NUL-delimited);
+   never add a remote, never push; skip files modified in the last ~2 minutes and name them
+   (another session may be writing). If NOT a repo, on FIRST invocation ask via
    **AskUserQuestion**: (1) set up now — `git init`, commit by path, no remote (recommended);
-   (2) snooze; (3) never ask again (durable).
-   The choice must be VISIBLE, not hidden state: store it in a documented file
+   (2) snooze; (3) never ask again (durable). The choice must be VISIBLE, not hidden state
    (`~/.claude/.audit-loose-ends/record-repos.json`, schema in `docs/skill-history.md`). A declined
    step prints nothing and never nags.
 
 While reconciling, sweep memories/notes for pending markers (⏳, REMAINING, TODO) not yet tracked in
-the follow-up store and add them — here in the audit pass, never in a startup hook. When a session
-shipped an incident report or postmortem, check it shipped at least its cheapest enforcement artifact
-(a guard, a validation, a test) or an explicit follow-up naming the enforcement work — "report
-committed" never counts as "problem addressed" (memory: report-is-not-a-fix).
+the follow-up store and add them — here, never in a startup hook. A session that shipped an incident
+report must also have shipped its cheapest enforcement artifact (a guard, a validation, a test) or an
+explicit follow-up naming the enforcement work — "report committed" never counts as "problem
+addressed" (memory: report-is-not-a-fix).
 
 ## Finishing an item
 
@@ -124,27 +129,37 @@ Never leave the same completion recorded as open in one place and done in anothe
 ## Closing report — serve the loose ends
 
 The **last block** of every wrap, after any harvest-lessons report — serving the loose ends,
-not asking for them. Answer three questions under bold labels; **never print the questions**; drop
+not asking for them. Answer four questions under bold labels; **never print the questions**; drop
 an empty block.
 
 1. **Open** — what this session left open that no known **concurrent session** already handles,
    including anything already discussed, planned or deferred in this session and still open, and
    anything deliberately parked. You need not scan every session, but leave an item out only when you
-   know which session owns it (a takeover lineage knows its driver; `~/.claude/sessions/*.json`;
-   cross-session messages) — then name that session: "handled by <session>", one line. Unsure → keep it in Open.
-   Per item: what · home (follow-up store / memory / ledger line) · next action.
-2. **Still running** — background tasks, watchers, servers or subagents this session started, plus
+   know which session owns it (a takeover lineage knows its driver; cross-session messages) — then
+   name that session: "handled by <session>", one line. Unsure → keep it in Open.
+   Per item: what · home (follow-up store / memory / ledger line) · next action. At a keyword wrap
+   the next action is NOW: record the item in its home durably (the store Step 0 named, a memory,
+   the owning session) and say where.
+2. **Deliver** — before closing, deliver to concurrent peers and walled parents what their work
+   depends on, and corrections to what they believe that is no longer true (peers: the concurrent
+   sessions in `~/.claude/sessions/*.json` and this session's handoff records; walled: parked
+   behind a budget wall, state unfinished). Send now through the channel that reaches them —
+   cross-session message, their inbox, the handoff note; the user is never the message bus.
+   Refresh or retract earlier messages whose facts moved. Waiting on something a peer still runs?
+   Say so — or stop depending on it.
+3. **Still running** — background tasks, watchers, servers or subagents this session started, plus
    any result you never read (read it first). Verdict each: **worth waiting** (why, ~how long) or
    **safe to close** (how).
-3. **Next session** — only NEW suggestions, a natural continuation of this work;
+4. **Next session** — only NEW suggestions, a natural continuation of this work;
    never generic backlog. A step already agreed or deferred belongs in Open, never here.
-   **Offer to record each one**: an item in the store Step 0 named, otherwise a `project` memory in
-   that project's memory directory (`~/.claude/projects/<project>/memory/`) carrying the suggestion
-   and the session that raised it. **Nothing is saved until the user accepts** — a declined
-   suggestion is written to no store. Closing one later needs `--evidence` or a stated verdict, never
+   **Record each one** at a keyword wrap — an item in the store Step 0 named, otherwise a `project`
+   memory in that project's memory directory (`~/.claude/projects/<project>/memory/`) carrying the
+   suggestion and the session that raised it — and say where each landed. On other triggers, offer
+   to record instead: **Nothing is saved until the user accepts** — a declined suggestion is
+   written to no store. Closing one later needs `--evidence` or a stated verdict, never
    a bare `rm` (memory: report-is-not-a-fix).
 
-**All-clear** only when the work is finished and blocks 1–2 are empty: one line of receipts (tests,
+**All-clear** only when the work is finished and blocks 1–3 are empty: one line of receipts (tests,
 repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only),
 then exactly `No loose ends remain open from this session.` or `All loose ends tied.` and a friendly
 sendoff. For the time of day, read the clock — never guess.
