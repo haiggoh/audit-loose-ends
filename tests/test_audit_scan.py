@@ -1104,6 +1104,18 @@ lesson_transcript.append({"type": "user", "timestamp": "2026-09-07T10:00:13Z", "
 lesson_transcript.append({"type": "user", "timestamp": "2026-09-07T10:00:14Z", "sessionId": "test-sess",
     "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t3",
         "content": "NEG-OK a file that discusses schema validation error handling"}]}})
+# 13. 0.17.x (obs 0130 instance): built-in tool schema violations — "Invalid <param> parameter:"
+#     (Read pages=) and "`a` and `b` are required when" (ScheduleWakeup) — must count; an
+#     application usage error that merely SAYS "required when" must not.
+lesson_transcript.append({"type": "user", "timestamp": "2026-12-20T12:00:00Z", "sessionId": "test-sess",
+    "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t4", "is_error": True,
+        "content": "Invalid pages parameter: \"false\". Give one page (\"3\") or one range (\"1-5\"), not a list."}]}})
+lesson_transcript.append({"type": "user", "timestamp": "2026-12-20T12:00:01Z", "sessionId": "test-sess",
+    "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t5", "is_error": True,
+        "content": "`delaySeconds` and `reason` are required when `stop` is not true."}]}})
+lesson_transcript.append({"type": "user", "timestamp": "2026-12-20T12:00:02Z", "sessionId": "test-sess",
+    "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t6", "is_error": True,
+        "content": "Exit code 2\nNEG-USAGE option --budget is required when --dry-run is set"}]}})
 # 9. The same prompt re-recorded by several later last-prompt lines is ONE correction.
 for i in range(3):
     lesson_transcript.append({"type": "last-prompt", "timestamp": f"2026-09-07T10:00:2{i}Z",
@@ -1172,10 +1184,10 @@ try:
     # Check code-span "no" NOT counted as correction (7th test)
     check("the code says `no`" not in r.stdout, "code-span 'no' not flagged as correction")
     check("InputValidationError" in r.stdout, "real InputValidationError tool_result counts as schema-error")
-    for neg in ("NEG-HOOK", "NEG-PROSE", "NEG-EDIT", "NEG-EXIT", "NEG-OK"):
+    for neg in ("NEG-HOOK", "NEG-PROSE", "NEG-EDIT", "NEG-EXIT", "NEG-OK", "NEG-USAGE"):
         check(neg not in r.stdout, f"{neg}: a mere mention of 'schema' is not a schema-error")
     eq(r.stdout.count("DUP-PROMPT"), 1, "a prompt re-recorded 3x is listed once")
-    check("2 schema-errors" in r.stdout, "exactly the 2 genuine schema errors are counted")
+    check("4 schema-errors" in r.stdout, "exactly the 4 genuine schema errors are counted (2 harness built-in-tool shapes added)")
     check("QOP-ADVICE" in r.stdout, "0.13.6: a mid-turn queue-operation enqueue is read as a user turn")
     eq(r.stdout.count("QOP-ADVICE"), 1, "0.13.6: the queue-operation remove twin does not double-count")
     eq(r.stdout.count("USER-CLARITY"), 1, "0.13.6: a user record and its truncated last-prompt twin count once")

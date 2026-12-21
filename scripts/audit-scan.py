@@ -1432,7 +1432,14 @@ _LESSON_OWNED_FAILURE = re.compile(r"\b(?:my|our)\b[^.\n]{0,80}?\b(?:wrong|incor
 # Matched ONLY against the text of an ERRORED tool result (see _errored_tool_results): the bare word
 # "schema" anywhere in a record flagged hook text, prose and edit payloads — 24/24 noise on 2026-09-30.
 _LESSON_SCHEMA_ERROR = re.compile(r"InputValidationError|\bExpected\s+\w+,\s+got\s+\w+|\bvalidation\s+error\b|"
-                                  r"\bis\s+expected\s+as\s+`?\w+`?\s+but\s+provided\b|\bInput\s+shape\b", re.I)
+                                  r"\bis\s+expected\s+as\s+`?\w+`?\s+but\s+provided\b|\bInput\s+shape\b|"
+                                  r"\bInvalid\s+\w+\s+parameter:|"
+                                  r"`\w+`(?:\s+and\s+`\w+`)+\s+are\s+required\s+when\b", re.I)
+# Residual (accepted, review 2026-12-21): an APPLICATION error using the same shapes
+# ("Invalid redirect_uri parameter:", a pytest assertion diff) also fires. The class is
+# advisory — candidates are dispositioned at harvest. Fitted to MEASURED harness shapes
+# only; plausible variants (singular "is required when", kebab-case, serial commas) wait
+# for a real occurrence, per the measured-shapes rule above.
 # 0.13.13 (Task 4): hook/permission denials surfacing in a tool result. Measured wording on
 # real transcripts: "PreToolUse:Bash hook error: 🥾 watch-your-step: ✖ BLOCKED — …"
 # (af94571f line 95) and "permission denied by rule".
