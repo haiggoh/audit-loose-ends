@@ -14,6 +14,10 @@
   resolution failure is tellable from an genuinely absent session id instead of reading as one.
 
 ### Tests
+- `tests/test_memory_index_audit.sh` is now hermetic about the no-session fallback: it controls
+  its own `HOME`/`USER` and unsets `CLAUDE_CODE_SESSION_ID` explicitly, so the check no longer
+  passed interactively and failed in a scrubbed gate on the same tree (measured on origin/main
+  under `env -i`: pre-existing environment sensitivity, exposed by the ship gate).
 - Three planted tests: the slug encoding, an end-to-end lookup whose fixture dir is the
   literal Claude-Code-encoded name (not built via the function under test — that was circular
   and passed pre-fix), and the error message. Two mutants watched RED.

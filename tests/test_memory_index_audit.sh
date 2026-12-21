@@ -45,8 +45,17 @@ mkindex "$PROJ/memory" 1000
 ( cd / && CLAUDE_CODE_SESSION_ID=$SID MEMORY_AUDIT_PROJECTS_DIR=$PROJROOT python3 "$A" >"$TMP/out" 2>&1; echo $? >"$TMP/rc" )
 is "session-id resolution works from a foreign cwd (exit 0)" "$(cat "$TMP/rc")" "0"
 is "  and names the transcript-derived memory dir" "$(grep -c "Resolved memory directory: $PROJ/memory" "$TMP/out")" "1"
-( cd / && MEMORY_AUDIT_PROJECTS_DIR=$PROJROOT python3 "$A" >"$TMP/out2" 2>&1; echo $? >"$TMP/rc2" )
-is "no session id falls back to the cwd-derived dir (old behavior kept)" "$(grep -c "Resolved memory directory: .*projects/-Users-" "$TMP/out2")" "1"
+# no-session fallback: control HOME+USER and unset the session id EXPLICITLY, so the derived
+# dir is deterministic in ANY invoking environment. A scrubbed gate (env -i) has neither
+# CLAUDE_CODE_SESSION_ID nor USER — the old check passed interactively (the ambient session id
+# resolved to a real memory dir) and failed in the ship gate on the SAME tree (measured
+# 2026-12-21 on origin/main too: pre-existing environment sensitivity, not the slug fix).
+FALLHOME="$PROJROOT/home"; FALLUSER=hermeticuser
+mkdir -p "$FALLHOME/.claude/projects/-Users-$FALLUSER/memory"
+mkindex "$FALLHOME/.claude/projects/-Users-$FALLUSER/memory" 1000
+( cd / && env -u CLAUDE_CODE_SESSION_ID USER="$FALLUSER" HOME="$FALLHOME" \
+    MEMORY_AUDIT_PROJECTS_DIR="$PROJROOT" python3 "$A" >"$TMP/out2" 2>&1; echo $? >"$TMP/rc2" )
+is "no session id falls back to the home-derived dir (deterministic)" "$(grep -c "Resolved memory directory: $FALLHOME/.claude/projects/-Users-$FALLUSER/memory" "$TMP/out2")" "1"
 is "a --dir that does not exist fails LOUDLY (exit 1)" "$("$A" --dir "$TMP/no-such-dir" >"$TMP/out3" 2>&1; echo $?)" "1"
 is "  and says why" "$(grep -c 'no memory index at' "$TMP/out3")" "1"
 
