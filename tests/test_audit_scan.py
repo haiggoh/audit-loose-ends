@@ -2015,8 +2015,77 @@ def test_followup_store_verdict_names_it_when_present():
         os.unlink(path)
 
 
+def test_project_slug_encodes_spaces_like_claude_code():
+    # planted positive reproducing the 2026-12-21 incident: Claude Code encodes the SPACE in a
+    # cwd like '/Users/x/Library/Application Support/Claude-3p' as a dash in its project dir
+    # name, but project_slug() replaced only slashes — the PWD-derived --session lookup then
+    # searched a directory that does not exist and blamed the session id for the miss.
+    got = A.project_slug("/Users/x/Library/Application Support/Claude-3p")
+    check(got == "-Users-x-Library-Application-Support-Claude-3p", "a space-cwd slugifies with dashes, like Claude Code's own dir", got)
+    check("/" not in got and " " not in got, "no separator survives the slug", got)
+
+
+def test_session_lookup_finds_space_cwd_project():
+    # end-to-end planted positive: with the cwd containing a space, --session must find a
+    # transcript filed under the dash-encoded project dir (pre-fix it exited 1 blaming the id).
+    import argparse
+    from unittest import mock
+    with tempfile.TemporaryDirectory() as tmp:
+        proj = os.path.join(tmp, "projects")
+        # The fixture dir is the name CLAUDE CODE creates for that cwd — dash-encoded, spelled
+        # literally, NOT via project_slug(): building it with the function under test would be
+        # circular (the buggy slug on both sides finds itself).
+        d = os.path.join(proj, "-some-path-Application-Support-w")
+        os.makedirs(d)
+        with open(os.path.join(d, "abc12345-foo.jsonl"), "w") as fh:
+            fh.write("")
+        saved = A.PROJECTS_DIR
+        A.PROJECTS_DIR = proj
+        try:
+            ns = argparse.Namespace(session="abc12345", file=None, project=None,
+                                    all_projects=False, since=None, exclude=None, last=1,
+                                    title=None)
+            with mock.patch("os.getcwd", return_value="/some/path/Application Support/w"):
+                try:
+                    files = A.find_transcripts(ns)
+                except SystemExit:
+                    files = []   # pre-fix: the miss raises; the check below must see it, not the interpreter
+        finally:
+            A.PROJECTS_DIR = saved
+    check(len(files) == 1 and files[0].endswith("abc12345-foo.jsonl"),
+          "a space-cwd --session resolves to the dash-encoded project dir", files)
+
+
+def test_session_miss_names_the_searched_dirs():
+    # the pre-fix error blamed the session id ('no session id starts with X') while the real
+    # cause was project resolution — the miss must name the dir(s) it searched.
+    import argparse
+    from unittest import mock
+    with tempfile.TemporaryDirectory() as tmp:
+        saved = A.PROJECTS_DIR
+        A.PROJECTS_DIR = os.path.join(tmp, "projects")
+        try:
+            ns = argparse.Namespace(session="zzzzzz", file=None, project=None,
+                                    all_projects=False, since=None, exclude=None, last=1,
+                                    title=None)
+            with mock.patch("os.getcwd", return_value="/some/path/Application Support/w"):
+                try:
+                    A.find_transcripts(ns)
+                    raised = None
+                except SystemExit as e:
+                    raised = str(e)
+        finally:
+            A.PROJECTS_DIR = saved
+    check(raised is not None, "a --session miss exits loudly")
+    check(raised is not None and "searched project dir(s)" in raised,
+          "the miss names the dir(s) it searched", raised)
+
+
 for _fn in (test_followup_store_verdict_none_when_absent,
-            test_followup_store_verdict_names_it_when_present):
+            test_followup_store_verdict_names_it_when_present,
+            test_project_slug_encodes_spaces_like_claude_code,
+            test_session_lookup_finds_space_cwd_project,
+            test_session_miss_names_the_searched_dirs):
     try:
         _fn()
         print("  PASS:", _fn.__name__)
