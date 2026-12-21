@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.17.2] — 2026-12-21 — --session resolves space-containing cwds; the no-match error names the dir it searched
+
+### Fixed
+- **`--session` now finds transcripts in space-containing working directories.** `project_slug()`
+  encoded only `/` as a dash, but Claude Code also encodes each space in a cwd (`Application
+  Support`) as a dash in its project-dir name — so the PWD-derived lookup searched a directory
+  that does not exist and then blamed the session id: `no session id starts with '9c0bf25c'`
+  while the transcript sat in the default project all along (measured 2026-12-21, session
+  094667cc; the workaround was passing the transcript path positionally or `--project=<slug>`
+  in equals form — a space-separated value with the leading dash is eaten by argparse as a flag).
+- **The `--session` no-match error names the project dir(s) it searched**, so a project-
+  resolution failure is tellable from an genuinely absent session id instead of reading as one.
+
+### Tests
+- Three planted tests: the slug encoding, an end-to-end lookup whose fixture dir is the
+  literal Claude-Code-encoded name (not built via the function under test — that was circular
+  and passed pre-fix), and the error message. Two mutants watched RED.
+
 ## [0.17.1] — 2026-12-16 — a waypoint call sharing a command with read-only git reaches the digest
 
 ### Fixed
