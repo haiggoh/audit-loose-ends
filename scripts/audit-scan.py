@@ -574,8 +574,11 @@ def redaction_status():
 
 
 def project_slug(path):
-    """Claude Code's own directory naming: the absolute path with separators as dashes."""
-    return path.replace("/", "-")
+    """Claude Code's own directory naming: the absolute path with separators AND spaces as
+    dashes (a cwd like '/Users/x/Application Support/w' becomes '-Users-x-Application-Support-w';
+    verified against the live project dir 2026-12-21 — encoding only slashes made the
+    PWD-derived --session lookup search a directory that does not exist)."""
+    return path.replace("/", "-").replace(" ", "-")
 
 
 def current_session_transcript():
@@ -634,8 +637,11 @@ def find_transcripts(args):
         # unfiltered list that read as a result. No prefix match = loud failure, never fallthrough.
         files = [f for f in files if os.path.basename(f).startswith(args.session)]
         if not files:
+            # Name the dir(s) searched: a miss here can be project RESOLUTION (a slug that does
+            # not exist), not an absent session — the message must let the reader tell those apart.
             raise SystemExit(f"audit-scan: no session id starts with {args.session!r} "
-                             f"(prefix match on the transcript filename); nothing selected")
+                             f"(prefix match on the transcript filename); nothing selected — "
+                             f"searched project dir(s): {roots}")
     if getattr(args, "title", None):
         hits = [(f, t) for f in files
                 if (t := _window_title(f)) and args.title in t]

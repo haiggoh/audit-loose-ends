@@ -172,10 +172,10 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "e483eface3180239ca182e95cef40edf843430c72c41b0b958b5e8864a7566ec",
+    ".claude-plugin/plugin.json": "5cd16ad422b90acd617053e760f6d705844430fda6d2392ab0e639dc6da480d6",
     "hooks/hooks.json": "c8934e1793d3f85e66ef7a45ccdc645f551421bd75384c2b33b28e723baf4588",
     "hooks/nudge.sh": "3a2051c984c080afbeb2775952ac12f13bc0b9e22d5c7be66eee7718ec26c0c3",
-    "scripts/audit-scan.py": "d08d4f9c8f5cc74af11f5853f5173277050364504064efdda4141c17e0d2d817",
+    "scripts/audit-scan.py": "108f4ea05c39d9c04f5ba50672ec53522f2c6249bc165aaef7a844d5b152359e",
     "scripts/memory-index-audit.py": "ab24846b95c1a51dd4dbf00a60d9e6ffa4003dbf42189f6c6530b0798c30a11a",
     "scripts/memory-index-reviewed.txt": "1ddc10ba369ed50c6547634b6baf9bdbf131dc4c2293c4dc680b5dda3b117734",
     "scripts/observation-log.py": "4e05ca2026ca619086a7f7cc76eb0a6d63020d517f58c4fb24ea9f79043e532e",
@@ -183,9 +183,9 @@
     "scripts/verify-paths.sh": "8e0c90af98ce4d90c2375a45a1a68153078c8757f5e2c467bdc7a49fc22b8d12",
     "scripts/verify-state.py": "37f07be7e5c2dd69a0c840a0897f77f614add62a021bd8e19f20da667b2f20fb",
     "scripts/waypoint-reconcile.py": "b9fe3e7c0e1c85d5ef8bec08921ab7777f9daccbd0ae22e9af8895ee81436ddc",
-    "skills/audit-loose-ends/SKILL.md": "56b2aadc3884923a6e88ef67f71a8512ff7a22dd8a85689b378b8d12b886f6d1",
+    "skills/audit-loose-ends/SKILL.md": "36ed69c29354844678f726a1c669b496c49d7f86ed2d0d04e7edfefa90e95d56",
     "skills/audit-loose-ends/references/waypoints.md": "594980279974eff9e59d50b9bc5a56ba62f5836e16c2a61a3a4c500c3b2f0a6f",
-    "skills/harvest-lessons/SKILL.md": "beb1dc5add9da44091e4dbfd3c2927dee5efd76559a0c137a3c993b8bcbd1cb0",
+    "skills/harvest-lessons/SKILL.md": "6b0df7308797bc764564038a966ba04085d64e30c34920a604dab2c6170c577e",
     "tests/fixtures/lessons-corpus.txt": "30a90665e7345b73b88d95bdd18d1d6aa6c4dd745d5fae4d93522f0713e87a00",
     "tests/fixtures/lessons-scenarios/correction--answer-note.jsonl": "cd22629cabb366dc7d6c6a266b12a68c3717f80878534522cb92023ca65a1d21",
     "tests/fixtures/lessons-scenarios/correction--queue-operation.jsonl": "5a50711e427470939a7eed8f0b75f824b42621a00e9323fa9bf8630c822164f6",
@@ -194,7 +194,7 @@
     "tests/fixtures/lessons-scenarios/golden--recall-af94571f.jsonl": "c3ae405d513ee9630facc5563657886b0fc1e9762887c2d46861a0371bf8c1f8"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "8e0aa869e51656af05aa1117a843bcfc3b716c50",
+  "source_commit": "8fd9d6e75dbd5d1947c83423deb2fce036d4325a",
   "source_repo": "haiggoh/audit-loose-ends",
   "transform_version": "1"
 }
