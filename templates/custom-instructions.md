@@ -12,7 +12,8 @@ follow-up store), reconcile those records before closing: scan for anything redu
 falsely still-flagged as to-do when it's actually done, and fix it. Distinguish a historical
 completion record (keep) from a stale pending flag on finished work (fix). Mark finished items done
 (close the follow-up store's item with its evidence), capture genuinely-open follow-ups, and confirm
-touched repos are committed/clean. A wrap keyword ("wrap", "wrap it up", "let's wrap") runs the full
-close-out: lessons harvested under the stated budget, state delivered to concurrent peers and walled
-parents, follow-ups recorded durably — acted on, not just asked. NOT length-based — trigger on
+touched repos are committed/clean. A wrap keyword ("wrap", "wrap up", "wrap it up", "let's wrap")
+runs the full close-out without asking: every lesson candidate harvested, small open items
+finished and the rest recorded durably, state delivered to concurrent peers and walled parents, and
+a closing verdict on whether this session can close — acted on, not just asked. NOT length-based — trigger on
 durable-state change, not on effort; skip read-only/exploratory turns.

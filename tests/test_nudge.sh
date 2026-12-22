@@ -74,6 +74,9 @@ case "$CTX" in *"CLAUDE_CODE_SESSION_ID"*) check 0 "names the env var the defaul
 case "$CTX" in *"do NOT pass"*) check 0 "warns against --last 1 reverting to mtime picking";; *) check 1 "warns against --last 1 reverting to mtime picking";; esac
 
 case "$CTX" in *"NOT length-based"*) check 0 "states the non-length trigger";; *) check 1 "states the non-length trigger";; esac
+# 0.17.5: the always-injected nudge names the keyword wrap and what it adds, so a bare "wrap"
+# reaches the full close-out even before the skill body is read.
+case "$CTX" in *"keyword wrap"*"harvest-lessons"*"peers"*) check 0 "names the keyword wrap's full close-out";; *) check 1 "names the keyword wrap's full close-out";; esac
 
 # the secret-sweep pointer must carry a RESOLVED absolute path (not the literal
 # variable name) and must reach a file that actually exists

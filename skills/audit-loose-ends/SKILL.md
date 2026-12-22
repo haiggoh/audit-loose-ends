@@ -1,6 +1,6 @@
 ---
 name: audit-loose-ends
-description: Use to reconcile durable records at the end of a task or session so nothing is left stale — invoke when the user signals a wrap-up ("wrap", "wrap up", "wrap it up", "let's wrap", "audit", "tidy up", "close out"), or whenever a session has created or changed durable records (memories, project notes, reminders/crons, the task list, or a follow-up store) and you're about to stop. Scans those surfaces for anything redundant, orphaned, or falsely still-flagged as to-do when it's actually done, and fixes it. A wrap keyword ("wrap", "wrap it up", "let's wrap") runs the full close-out — lessons harvested by default, state delivered to peers and walled parents, follow-ups recorded durably.
+description: Use to reconcile durable records at the end of a task or session so nothing is left stale — invoke when the user signals a wrap-up ("wrap", "wrap up", "wrap it up", "let's wrap", "audit", "tidy up", "close out"), or whenever a session has created or changed durable records (memories, project notes, reminders/crons, the task list, or a follow-up store) and you're about to stop. Scans those surfaces for anything redundant, orphaned, or falsely still-flagged as to-do when it's actually done, and fixes it. A wrap keyword ("wrap", "wrap up", "wrap it up", "let's wrap") runs the full close-out — lessons harvested by default, state delivered to peers and walled parents, follow-ups recorded durably.
 ---
 
 # audit — reconcile durable records so nothing goes stale
@@ -21,7 +21,7 @@ calls open?"*
 
 A **keyword wrap** — the user types "wrap", "wrap up", "wrap it up" or "let's wrap" as a
 standalone closing signal — is the FULL close-out: this procedure plus three wrap-only defaults
-— run harvest-lessons under its stated budget (Step 0), record each Open and Next-session item
+— run harvest-lessons on every candidate, cost stated (Step 0), record each Open and Next-session item
 durably in its home now (Closing report), deliver state to peers and walled parents (Deliver).
 Any other trigger (a bare `/audit-loose-ends`, "audit", "tidy up", "close out", records changed)
 keeps the conservative defaults: offer, propose, leave the user as the messenger. A "walled"
@@ -138,17 +138,22 @@ an empty block.
    know which session owns it (a takeover lineage knows its driver; cross-session messages) — then
    name that session: "handled by <session>", one line. Unsure → keep it in Open.
    Per item: what · home (follow-up store / memory / ledger line) · next action. At a keyword wrap
-   the next action is NOW: record the item in its home durably (the store Step 0 named, a memory,
-   the owning session) and say where.
+   the next action is NOW: an item this session can close within its existing authorization
+   (small, in scope, not parked or deferred by the user, no new push/release/spend) —
+   finish it now and report it done; for the rest,
+   record the item in its home durably (the store Step 0 named, a memory, the owning session) and
+   say where.
 2. **Deliver** — before closing, deliver to concurrent peers and walled parents what their work
    depends on, and corrections to what they believe that is no longer true (peers: the concurrent
    sessions in `~/.claude/sessions/*.json` and this session's handoff records; walled: parked
-   behind a budget wall, state unfinished). Send now through the channel that reaches them —
+   behind a budget wall, state unfinished — found in the handoff or lineage record that launched
+   this session or that it launched, since a walled session is not live). Send now through the channel that reaches them —
    cross-session message, their inbox, the handoff note; the user is never the message bus.
    Refresh or retract earlier messages whose facts moved. Waiting on something a peer still runs?
    Say so — or stop depending on it.
 3. **Still running** — background tasks, watchers, servers or subagents this session started, plus
-   any result you never read (read it first). Verdict each: **worth waiting** (why, ~how long) or
+   any result you never read (read it first), plus background work a walled parent started, or
+   work a peer runs, that this session's work waits on. Verdict each: **worth waiting** (why, ~how long) or
    **safe to close** (how).
 4. **Next session** — only NEW suggestions, a natural continuation of this work;
    never generic backlog. A step already agreed or deferred belongs in Open, never here.
@@ -159,10 +164,14 @@ an empty block.
    written to no store. Closing one later needs `--evidence` or a stated verdict, never
    a bare `rm` (memory: report-is-not-a-fix).
 
-**All-clear** only when the work is finished and blocks 1–3 are empty: one line of receipts (tests,
-repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only),
-then exactly `No loose ends remain open from this session.` or `All loose ends tied.` and a friendly
-sendoff. For the time of day, read the clock — never guess.
+**Session verdict** — after the blocks, one line: **close** (every open item is handled
+elsewhere or recorded, knowledge saved or delivered, nothing worth waiting on) or **keep open**
+(why: it still drives a lineage, holds a watcher worth waiting on, or owns an unrecorded item).
+
+**All-clear** only when the work is finished, blocks 1–3 are empty and the verdict is **close**:
+one line of receipts (tests, repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only), the verdict line,
+then exactly `No loose ends remain open from this session.` or `All loose ends tied.` and a friendly sendoff. On **keep open**, end with
+the verdict and its reason instead. For the time of day, read the clock — never guess.
 
 **Style, whole wrap:** concise and precise. Borrow from Simplified Technical English — short active
 sentences, plain words — but sound human. Markdown labels, bullets, tables; no prose paragraphs; each

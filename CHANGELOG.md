@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.17.5] — 2026-12-22 — a bare "wrap" no longer stops to ask, and answers every question the spec asks
+
+### Fixed — gaps a review of 0.17.3 found against the "extend wrap" plan spec
+- **harvest-lessons never stops to ask on a keyword wrap.** Its >~15-candidate "ask which
+  categories" question still applied, and real wraps measured 21–24 candidates (2026-12-22), so a
+  bare "wrap" still prompted. On a keyword wrap it now takes every candidate — no total cap, since
+  a long session can hold many real lessons — and keeps cost down by precision: plain noise
+  (re-detections, a guard that fired and was obeyed) is dismissed from the candidate line alone,
+  and only the rest gets `--quote` context.
+- **The always-injected nudge names the keyword wrap.** `hooks/nudge.sh` described only "wrap up /
+  conclude the session"; it now names the four keywords and the full close-out they run.
+- **Open items this session can close are finished, not only recorded.** At a keyword wrap an item
+  inside the session's existing authorization (no new push/release/spend) is done now; the rest is
+  recorded durably as before.
+- **Every wrap ends with a Session verdict:** close, or keep open with the reason (still drives a
+  lineage, holds a watcher worth waiting on, owns an unrecorded item).
+- **Still running covers work in a walled parent or peer** that this session waits on, and Deliver
+  says where walled parents are found (the handoff or lineage record — a walled session is not live).
+- Out-of-family review (Gemini 3.8 Flash) tightened two rules: an item the user parked or deferred
+  is never auto-finished, and All-clear now needs a **close** verdict, with the verdict line placed
+  before the closing sentence (a **keep open** wrap ends on the verdict and its reason).
+- The description's summary sentence now lists "wrap up" with the other keywords; the
+  manual-install template matches.
+
+Skill body 1691 → ~1800 words against the 1500 budget (already over); the additions are rules,
+not rationale. Tests: 13 new pins; the first 8 watched RED before the edit.
+
 ## [0.17.4] — 2026-12-21 — the schema-error class catches the harness's own tool schema violations
 
 ### Fixed — the schema-error class catches the harness's own tool schema violations

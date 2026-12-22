@@ -44,7 +44,7 @@ The total cost is capped by `candidates × budget`, not by session length.
 "$CLAUDE_PLUGIN_ROOT/scripts/audit-scan.py" --quote '<anchor from candidate>' --budget 1500
 ```
 
-**State the cap before starting.** If there are more than ~15 candidates, ask which categories to take (corrections, retries, decisions, self-corrections, schema-errors).
+**State the cap before starting.** If there are more than ~15 candidates, ask which categories to take (corrections, retries, decisions, self-corrections, schema-errors). On a keyword wrap, never stop to ask which categories and never drop candidates to fit a total: a long session can hold many real lessons. Spend on precision instead — first dismiss, from the candidate line alone, any that is plainly noise (a re-detection of an event already harvested, a guard that fired correctly and was obeyed), and fetch `--quote` context only for the rest.
 
 ### 3. For each candidate, decide its disposition
 

@@ -157,4 +157,27 @@ has "nothing saved unaccepted on non-keyword"       'Nothing is saved until'
 # manufactures history (obs 0267).
 has "closing needs a verdict, not a bare rm"        'bare `rm`'
 
+# --- 0.17.5: the keyword wrap closes the gaps the 0.17.3 review found against the spec ---
+# A bare "wrap" must never stop to prompt: harvest's >~15-candidate category question is skipped
+# on a keyword wrap (real wraps measured 21-24 candidates on 2026-12-22).
+grep -qF 'never stop to ask which categories' "$HARVEST"; check $? "keyword wrap: harvest never asks which categories"
+# User 2026-12-22: no hard cap -- a long session's many real lessons must not be dropped; cost is
+# controlled by dismissing plain noise first, not by a total.
+grep -qF 'never drop candidates' "$HARVEST"; check $? "keyword wrap: harvest never drops candidates to a cap"
+grep -qF 'from the candidate line alone' "$HARVEST"; check $? "keyword wrap: noise is dismissed before quoting"
+if grep -qF 'until the budget is spent' "$HARVEST"; then check 1 "no total cap on keyword-wrap harvest"; else check 0 "no total cap on keyword-wrap harvest"; fi
+# "Anything open that THIS session should handle?" means DO it, not only record it.
+has "keyword wrap finishes what this session can"   'finish it now'
+# "Should we close out of this session?" gets an explicit verdict.
+has "closing ends with a session verdict"           '**Session verdict**'
+has "the verdict can say keep open, with why"       'keep open'
+# Background work in walled parents / peers this session waits on, and how to find them.
+has "still-running covers peer/parent tasks"        'background work a walled parent started'
+# Review 2026-12-22 (Gemini 3.8 Flash): parked/deferred items are never auto-finished, and the
+# verdict and All-clear agree on order -- All-clear only on a close verdict.
+has "auto-finish skips parked/deferred items"       'not parked or deferred by the user'
+has "all-clear requires a close verdict"            'the verdict is **close**'
+has "walled parents are found via lineage records"  'lineage record'
+has "description summary names wrap up too"         '("wrap", "wrap up", "wrap it up", "let'"'"'s wrap") runs the full close-out'
+
 if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILURES"; exit 1; fi
