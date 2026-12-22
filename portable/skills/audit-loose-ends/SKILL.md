@@ -19,14 +19,15 @@ calls open?"*
 
 ## Two modes: keyword wrap vs explicit audit
 
-A **keyword wrap** — the user types "wrap", "wrap up", "wrap it up" or "let's wrap" as a
-standalone closing signal — is the FULL close-out: this procedure plus three wrap-only defaults
-— run harvest-lessons on every candidate, cost stated (Step 0), record each Open and Next-session item
-durably in its home now (Closing report), deliver state to peers and walled parents (Deliver).
-Any other trigger (a bare `/audit-loose-ends`, "audit", "tidy up", "close out", records changed)
-keeps the conservative defaults: offer, propose, leave the user as the messenger. A "walled"
-session is one parked behind a budget or rate wall, still holding unfinished state. A declined
-item is still written nowhere — default means act unasked, never against a stated no.
+The scanner's **MODE line** decides the mode — `MODE: keyword-wrap` (the last prompt is a standalone
+closing signal), `MODE: audit` (anything else), or `unknown` (the scan is of another session; decide
+nothing from its prompts). A **keyword wrap** is the FULL close-out: this procedure plus three
+wrap-only defaults — run harvest-lessons on every candidate, cost stated (Step 0), record each Open
+and Next-session item durably in its home now (Closing report), deliver state to peers and walled
+parents (Deliver). Any other trigger (a bare `/audit-loose-ends`, "audit", "tidy up", "close out",
+records changed) keeps the conservative defaults: offer, propose, leave the user as the messenger.
+A "walled" session is one parked behind a budget or rate wall, still holding unfinished state. A
+declined item is still written nowhere — default means act unasked, never against a stated no.
 
 ## Step 0: scan the transcript, don't resume the session
 
@@ -144,17 +145,18 @@ an empty block.
    record the item in its home durably (the store Step 0 named, a memory, the owning session) and
    say where.
 2. **Deliver** — before closing, deliver to concurrent peers and walled parents what their work
-   depends on, and corrections to what they believe that is no longer true (peers: the concurrent
-   sessions in `~/.claude/sessions/*.json` and this session's handoff records; walled: parked
-   behind a budget wall, state unfinished — found in the handoff or lineage record that launched
-   this session or that it launched, since a walled session is not live). Send now through the channel that reaches them —
-   cross-session message, their inbox, the handoff note; the user is never the message bus.
+   depends on, and corrections to what they believe that is no longer true. The scanner's **PEERS**
+   line names the live peers (related sessions only; the rest are a count) and the handoff records
+   it found. Walled parents are found in the handoff or lineage record that launched this session or
+   that it launched, since a walled session is not live. Send now through the channel that reaches
+   them — cross-session message, their inbox, the handoff note; the user is never the message bus.
    Refresh or retract earlier messages whose facts moved. Waiting on something a peer still runs?
    Say so — or stop depending on it.
-3. **Still running** — background tasks, watchers, servers or subagents this session started, plus
-   any result you never read (read it first), plus background work a walled parent started, or
-   work a peer runs, that this session's work waits on. Verdict each: **worth waiting** (why, ~how long) or
-   **safe to close** (how).
+3. **Still running** — read the scanner's **STILL RUNNING** and **UNREAD BACKGROUND RESULTS** lines:
+   background tasks without a completion notice, and finished results never read — read those first.
+   The scanner cannot see watchers, servers or subagents this session started — check those yourself —
+   nor background work a walled parent started, or work a peer runs, that this session's work waits
+   on. Verdict each: **worth waiting** (why, ~how long) or **safe to close** (how).
 4. **Next session** — only NEW suggestions, a natural continuation of this work;
    never generic backlog. A step already agreed or deferred belongs in Open, never here.
    **Record each one** at a keyword wrap — an item in the store Step 0 named, otherwise a `project`
@@ -164,9 +166,11 @@ an empty block.
    written to no store. Closing one later needs `--evidence` or a stated verdict, never
    a bare `rm` (memory: report-is-not-a-fix).
 
-**Session verdict** — after the blocks, one line: **close** (every open item is handled
-elsewhere or recorded, knowledge saved or delivered, nothing worth waiting on) or **keep open**
-(why: it still drives a lineage, holds a watcher worth waiting on, or owns an unrecorded item).
+**Session verdict** — after the blocks, read the scanner's **SESSION VERDICT (prefill)** line: it
+prefills **keep open** from background state (running or unread work) or **close?** when it sees
+neither; confirm or override — a **close** verdict still requires every open item handled elsewhere
+or recorded, knowledge saved or delivered, nothing worth waiting on, and **keep open** states its
+why (it still drives a lineage, holds a watcher worth waiting on, or owns an unrecorded item).
 
 **All-clear** only when the work is finished, blocks 1–3 are empty and the verdict is **close**:
 one line of receipts (tests, repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only), the verdict line,

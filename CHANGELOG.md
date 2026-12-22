@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.18.0] — 2026-12-22 — the scanner decides the deterministic wrap rules
+
+### Added — the wrap's deterministic rules are computed by `audit-scan.py` and printed as verdict lines
+- **MODE line.** The scan's first line now says `MODE: keyword-wrap` / `MODE: audit` — decided from
+  the session's last user prompt (a standalone closing signal vs an ordinary prompt; explicit
+  `/audit-loose-ends` wins) — or `MODE: unknown` when the scan is of another session. The skill's
+  Two-modes section reads the line instead of listing keywords.
+- **STILL RUNNING / UNREAD BACKGROUND RESULTS.** Background tasks now come from the measured record
+  shapes: a launch is `Bash` with `run_in_background` (or a foreground call auto-moved at the 120 s
+  timeout), completion is a standalone `<task-notification>` record (a notification merely QUOTED
+  inside another tool result marks nothing), and reading the output file, the task id, or the launch
+  command's own redirect target counts as read. **This fixes a bug that made the old
+  `_unread_background_results` check never fire on a real session** — it looked for a tool *named*
+  `run_in_background`, which is a parameter of `Bash`, and its fixtures used the same wrong shape
+  (measured on session bcb8b177: 0 of 5 background launches found, 7 of 8 unread misses).
+- **PEERS.** Live sessions from the registry, pid AND start-time verified (pids recycle), related
+  peers named with sent/received message counts and handoff records found in the transcript; the
+  rest are a count. Deliver's audience comes from this line.
+- **Harvest re-detections are marked, never dropped.** A lesson candidate that an earlier
+  `--lessons` run in the same session already listed gets a `[seen by harvest @L<line>]` suffix and
+  an `already seen` summary count — still printed, still counted (the user's no-cap rule:
+  cost is controlled by precision, never by dropping). "Seen" means the earlier run's own OUTPUT
+  listed that transcript line, not merely that it happened earlier.
+- **SESSION VERDICT (prefill).** keep-open is prefilled from background state (running or unread
+  work), `close?` when neither; the skill confirms or overrides — Open items and Deliver stay
+  judgement.
+- **Locale pin.** `ps -o lstart=` obeys the caller's `LC_TIME` (a de_DE shell prints
+  "Di. 22 Dez. …"), which the C-locale `strptime` rejects — `_proc_alive` silently rejected every
+  live peer under a non-English shell. Both `ps` calls now pin `LC_ALL=C`; a test asserts a live
+  peer is still counted under `LC_ALL=de_DE.UTF-8`.
+
+### Changed — skill prose reads the scanner's lines
+- Two-modes, Deliver's peer discovery, Still-running's background enumeration, the verdict
+  mechanism, and harvest's re-detection rule now point at the MODE / PEERS / STILL RUNNING +
+  UNREAD / SESSION VERDICT (prefill) / `[seen by harvest]` lines; the judgement halves stay prose
+  and every removed sentence is mapped to its carrying line in the commit body (`696b4fb`).
+  Skill word counts (budget intentionally not enforced this release, user 2026-12-22):
+  audit 1949 → 2024, harvest 1199 → 1221 — growth is three NEW rules (unknown-MODE neutrality,
+  scanner-blind surfaces, prefill confirm-or-override) plus pointer syntax.
+
+### Receipts
+- Full suite 432/432 (`tests/test_audit_scan.py`, `test_portable.py`, the shell suites);
+  `--self-test` green across all seven lesson classes.
+- Milestone QC: 5/5 mutations RED (QC1) + 3/3 RED (QC2: procStart comparison, current-run-as-prior,
+  prefill-ignores-unread), each drill restoring the original and diff-verified.
+- Out-of-family review of the whole branch diff (Gemini 3.8 Flash, envelope-verified): VERDICT
+  HOLD with 6 findings — all verified against the code and fixed: two whole-scan `KeyError`
+  crashes on transcripts with id-less `tool_use`/`tool_result` pairs (background-task and harvest
+  paths), cross-session tag attribute order, relative handoff paths (plan-spec deviation),
+  `--json` self-exclusion without `CLAUDE_CODE_SESSION_ID`, and `--help` now names every new
+  section. 10 new tests; final suite 442/442.
+
 ## [0.17.5] — 2026-12-22 — a bare "wrap" no longer stops to ask, and answers every question the spec asks
 
 ### Fixed — gaps a review of 0.17.3 found against the "extend wrap" plan spec

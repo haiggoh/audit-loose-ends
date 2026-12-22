@@ -35,6 +35,7 @@ READ-ONLY. This never writes to a transcript, a store, or a repo.
 """
 
 import argparse
+import calendar
 import collections
 import fnmatch
 import glob
@@ -43,7 +44,9 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import time
 
 PROJECTS_DIR = os.path.expanduser("~/.claude/projects")
 
@@ -1142,6 +1145,124 @@ def _followup_store():
                                      "waypoints.md")
 
 
+# --- the wrap MODE verdict (0.18.0) -----------------------------------------------------------
+# A keyword wrap ("wrap", "ok, wrap", "let's wrap it up") is the full close-out; anything else is an
+# explicit audit. The skill reads this line instead of carrying the rule. The keyword must CLOSE a
+# short prompt — "wrap this line in a div" is the ordinary verb — and an explicit
+# /audit-loose-ends invocation always means audit (user spec: only the keyword harvests by default).
+_WRAP_KEYWORD = re.compile(r"(?:^|[\s,;.!])(?:let'?s\s+)?wrap(?:\s+it)?(?:\s+up)?\s*[.!]*\s*$", re.I)
+
+
+def _wrap_mode(prompts, is_self):
+    """(mode, deciding prompt): mode is keyword-wrap | audit | unknown (another session's prompt)."""
+    if not is_self:
+        return "unknown", ""
+    if not prompts:
+        return "audit", ""
+    p = prompts[-1].strip()
+    if "/audit-loose-ends" in p or len(p) > 80 or not _WRAP_KEYWORD.search(p):
+        return "audit", p[:80]
+    return "keyword-wrap", p[:80]
+
+
+# --- PEERS (0.18.0): who the Deliver block delivers to ----------------------------------------
+# Live = the registry's pid exists AND its start time matches (pids recycle). Measured 2026-12-22:
+# the registry writes procStart in UTC while `ps -o lstart=` prints LOCAL time, so the two are
+# compared as instants, never as strings. ps also obeys LC_TIME (a de_DE shell prints
+# "Di. 22 Dez. ..."), so the ps call pins LC_ALL=C — the registry's English convention.
+_XSM_IN = re.compile(r'<cross-session-message\b[^>]*?from-session="([^"]*)"[^>]*?from-name="([^"]*)"'
+                     r'|<cross-session-message\b[^>]*?from-name="([^"]*)"[^>]*?from-session="([^"]*)"')
+_HANDOFF = re.compile(r"(?<![\w./-])([^\s'\";|&<>()]*handoff[^/\s'\";|&<>()]*\.md)")
+
+
+def _sessions_dir():
+    env = os.environ.get("AUDIT_SESSIONS_DIR")
+    if env is not None:
+        if not os.path.isdir(env):
+            print(f"audit-scan: AUDIT_SESSIONS_DIR={env!r} is set but is not a directory", file=sys.stderr)
+            sys.exit(2)
+        return env
+    return os.path.expanduser("~/.claude/sessions")
+
+
+def _proc_alive(pid, proc_start_utc):
+    try:
+        os.kill(int(pid), 0)
+    except (OSError, ValueError, TypeError):
+        return False
+    try:
+        lst = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True,
+                             text=True, timeout=5, env=dict(os.environ, LC_ALL="C")).stdout
+        local = time.mktime(time.strptime(" ".join(lst.split()), "%a %b %d %H:%M:%S %Y"))
+        reg = calendar.timegm(time.strptime(" ".join(str(proc_start_utc).split()), "%a %b %d %H:%M:%S %Y"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return abs(local - reg) <= 2
+
+
+def _peers(self_id, sessions_dir):
+    """Live sessions in the registry, self excluded: name, session_id, cwd, status, kind."""
+    peers = []
+    try:
+        names = sorted(n for n in os.listdir(sessions_dir) if n.endswith(".json"))
+    except OSError:
+        return []
+    for n in names:
+        try:
+            with open(os.path.join(sessions_dir, n), encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or not d.get("sessionId") or d.get("sessionId") == self_id:
+            continue
+        if not _proc_alive(d.get("pid"), d.get("procStart")):
+            continue
+        peers.append({"name": str(d.get("name") or ""), "session_id": str(d["sessionId"]),
+                      "cwd": str(d.get("cwd") or ""), "status": str(d.get("status") or ""),
+                      "kind": str(d.get("kind") or "")})
+    return peers
+
+
+def _cross_session_messages(path):
+    """{"sent": [{"to", "line"}], "received": [{"from_session", "from_name", "line"}], "handoffs": [paths]}."""
+    sent, received, handoffs = [], [], []
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return {"sent": sent, "received": received, "handoffs": handoffs}
+    with fh:
+        for line_num, raw in enumerate(fh, 1):
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or not isinstance(d.get("message"), dict):
+                continue
+            cont = d["message"].get("content")
+            if d.get("type") == "user":
+                texts = [cont] if isinstance(cont, str) else \
+                    [b.get("text") for b in cont or [] if isinstance(b, dict) and b.get("type") == "text"]
+                for t in texts:
+                    for m in _XSM_IN.finditer(str(t or "")):
+                        fs, fn = (m.group(1), m.group(2)) if m.group(1) is not None else (m.group(4), m.group(3))
+                        received.append({"from_session": fs, "from_name": fn, "line": line_num})
+            elif d.get("type") == "assistant" and isinstance(cont, list):
+                for b in cont:
+                    if not (isinstance(b, dict) and b.get("type") == "tool_use"):
+                        continue
+                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                    if b.get("name") == "SendMessage":
+                        sent.append({"to": str(inp.get("to") or ""), "line": line_num})
+                    for v in (inp.get("file_path"), inp.get("command")):
+                        handoffs += [h for h in _HANDOFF.findall(str(v or "")) if h not in handoffs]
+    return {"sent": sent, "received": received, "handoffs": handoffs}
+
+
+def _is_self(s):
+    own = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    return bool(own) and own in s.session_ids
+
+
 def report(scans, args):
     out = []
     total_raw = sum(s.bytes for s in scans)
@@ -1163,6 +1284,11 @@ def report(scans, args):
             out.append(f"  cc version  {', '.join(sorted(s.versions))}")
         if s.repos:
             out.append(f"  repos       {'; '.join(sorted(s.repos))}")
+        mode, mode_prompt = _wrap_mode(s.prompts, _is_self(s))
+        if mode == "unknown":
+            out.append("  MODE: unknown (scanned session is not this one — the auditing session decides)")
+        else:
+            out.append(f"  MODE: {mode}  (last prompt: {redact(mode_prompt)!r})")
         store, store_ref = _followup_store()
         if store:
             out.append(f"  follow-up store: {store} — commands in {store_ref}")
@@ -1170,11 +1296,47 @@ def report(scans, args):
             out.append("  follow-up store: none (nothing to reconcile; use the memory route)")
         if s.subagents:
             out.append(f"  subagents   {s.subagents} sidechain record(s)")
-        unread = _unread_background_results(s.path)
+        bg = _background_tasks(s.path)
+        running = [t for t in bg if t["status"] == "running"]
+        unread = [t for t in bg if t["status"] != "running" and not t["read"]]
+        if running:
+            out.append(f"  STILL RUNNING (no completion notice): {len(running)} — wait for it or say it is safe to close")
+            for u in running[:5]:
+                out.append(f"    line {u['line']}: {u['id']}  {u['desc'] or 'background task'}")
         if unread:
             out.append(f"  UNREAD BACKGROUND RESULTS: {len(unread)} — completion is not a read (obs 0214)")
             for u in unread[:5]:
-                out.append(f"    line {u['line']}: {u['desc'] or u['id'] or 'background task'}")
+                out.append(f"    line {u['line']}: {u['id']} [{u['status']}]  {u['desc'] or 'background task'}")
+        own = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip() or next(iter(sorted(s.session_ids)), "")
+        peers = _peers(own, _sessions_dir())
+        xsm = _cross_session_messages(s.path)
+        if peers or xsm["sent"] or xsm["received"]:
+            # Precision: name only RELATED peers -- messaged with this session, or working inside a
+            # repo it touched. On a busy machine most live sessions are unrelated (43 measured).
+            rel, others = [], 0
+            for p in peers:
+                sent = sum(1 for m in xsm["sent"] if p["session_id"] in m["to"] or (p["name"] and m["to"] == p["name"]))
+                got = sum(1 for m in xsm["received"] if p["session_id"] in m["from_session"])
+                in_repo = any(p["cwd"] == r or p["cwd"].startswith(r.rstrip("/") + "/") for r in s.repos)
+                if sent or got or in_repo:
+                    rel.append(f"    {p['name'] or '?'} · {p['session_id'][:8]} · {p['cwd']} · {p['status']} · sent {sent} / received {got}")
+                else:
+                    others += 1
+            out.append(f"  PEERS (related live sessions; Deliver goes to these): {len(rel)}"
+                       + (f"  — {others} other live session(s) unrelated to this work" if others else ""))
+            out.extend(rel[:MAX_PER_SECTION])
+            known = {p["session_id"] for p in peers}
+            gone = sorted({m["from_name"] or m["from_session"] for m in xsm["received"]
+                           if not any(k in m["from_session"] for k in known)})
+            if gone:
+                out.append(f"    not live now (messaged this session earlier): {', '.join(gone[:8])}")
+        verdict, why = _verdict_prefill(bg)
+        out.append(f"  SESSION VERDICT (prefill): {verdict} — "
+                   + ("; ".join(why) if why else "no running or unread background work; Open and Deliver still need judgement"))
+        if xsm["handoffs"]:
+            out.append(f"  HANDOFF RECORDS NAMED: {len(xsm['handoffs'])} — walled parents and successors are found here")
+            for h in xsm["handoffs"][:5]:
+                out.append(f"    {h}")
         forks = _find_forks(s.path)
         if forks:
             out.append(f"  FORKS       {len(forks)} resumed fork(s) share this transcript's uuids — audit only the unique tail (obs 0183)")
@@ -2181,15 +2343,44 @@ def _lesson_write_info(lines, wline):
     return None
 
 
-def _unread_background_results(path):
-    """obs 0214: run_in_background tool_uses whose result was never read back. A completion
-    notice means the task finished, not that its output was used."""
+# Two measured launch texts: an explicit run_in_background call, and a foreground call the harness
+# auto-moved to the background at its 120 s timeout (no flag on the tool_use).
+_BG_LAUNCH = re.compile(r"(?:Command running in background with ID: (\S+?)\.(?:\s|$)"
+                        r"|moved to the background \(ID: (\S+?)\))")
+# Paths the launch command itself writes (redirect targets): reading one of those is reading the result.
+_BG_ARTIFACT = re.compile(r"(?:>{1,2}|\b[A-Za-z_]\w*=)\s*[\'\"]?(/[^\s\'\";|&<>()]+)")  # redirect targets, VAR=/path
+_BG_OUT = re.compile(r"Output is being written to: (\S+?)\.?(?:\s|$)")
+_BG_NOTICE_ID = re.compile(r"<task-id>(.+?)</task-id>")
+_BG_NOTICE_STATUS = re.compile(r"<status>(.+?)</status>")
+
+
+def _standalone_notice(d):
+    """The notification text when THIS record is a task notification, else None. A notice quoted
+    inside a tool_result (a grep of a transcript) is data, not a completion -- so only a
+    queue-operation's content string or a user record whose whole content is the notice counts."""
+    if d.get("type") == "queue-operation":
+        c = d.get("content")
+    elif d.get("type") == "user":
+        c = (d.get("message") or {}).get("content") if isinstance(d.get("message"), dict) else None
+        if isinstance(c, list) and len(c) == 1 and isinstance(c[0], dict) and c[0].get("type") == "text":
+            c = c[0].get("text")
+    else:
+        return None
+    return c if isinstance(c, str) and c.lstrip().startswith("<task-notification>") else None
+
+
+def _background_tasks(path):
+    """0.18.0: every Bash run_in_background launch in the transcript, from the MEASURED shapes: the
+    launch tool_result names the task id and output file; a standalone <task-notification> carries
+    its status (written twice by the harness -- de-duplicated by id). status = running until a
+    notice arrives; read = a later Read/Bash names the id or the output file (obs 0214: a completion
+    notice means the task finished, not that its output was used)."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             lines = fh.read().splitlines()
     except OSError:
-        return []   # transcript gone between Scan and report — nothing to read
-    bg, out_paths, reads = [], {}, []
+        return []   # transcript gone between Scan and report -- nothing to read
+    uses, tasks, reads = {}, {}, []
     for line_num, raw in enumerate(lines, 1):
         raw = raw.strip()
         if not raw:
@@ -2200,29 +2391,63 @@ def _unread_background_results(path):
             continue
         if not isinstance(d, dict):
             continue
-        if d.get("output-file") and d.get("task-id"):
-            out_paths[str(d["task-id"])] = str(d["output-file"])
+        notice = _standalone_notice(d)
+        if notice:
+            mid, mst = _BG_NOTICE_ID.search(notice), _BG_NOTICE_STATUS.search(notice)
+            if mid and mid.group(1) in tasks and mst:
+                tasks[mid.group(1)]["status"] = mst.group(1).strip()
+            continue
         msg = d.get("message") or {}
         cont = msg.get("content") if isinstance(msg, dict) else None
-        uses = [b for b in cont if isinstance(b, dict) and b.get("type") == "tool_use"] \
-            if isinstance(cont, list) else []
-        for u in uses:
-            name, inp = u.get("name") or "", u.get("input") or {}
-            if name == "run_in_background":
-                bg.append({"id": str(u.get("id") or ""), "line": line_num,
-                           "desc": str(inp.get("description") or "")[:80]})
-            elif name == "Read":
-                reads.append((line_num, str(inp.get("file_path") or "")))
-            elif name == "Bash":
-                reads.append((line_num, str(inp.get("command") or "")))
-    unread = []
-    for b in bg:
-        my = out_paths.get(b["id"], "")
-        hit = any(ln > b["line"] and (b["id"] in ref or (my and my in ref))
-                  for ln, ref in reads)
-        if not hit:
-            unread.append(b)
-    return unread
+        for b in cont if isinstance(cont, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                name = b.get("name") or ""
+                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                if name == "Bash":
+                    uses[str(b.get("id") or "")] = (str(inp.get("description") or "")[:80],
+                                                    str(inp.get("command") or ""))
+                if name == "Read":
+                    reads.append((line_num, str(inp.get("file_path") or "")))
+                elif name == "Bash":
+                    reads.append((line_num, str(inp.get("command") or "")))
+            elif b.get("type") == "tool_result" and str(b.get("tool_use_id") or "") in uses:
+                text = b.get("content")
+                if isinstance(text, list):
+                    text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
+                m = _BG_LAUNCH.search(str(text or ""))
+                tid = (m.group(1) or m.group(2)) if m else None
+                if tid and tid not in tasks:
+                    mo = _BG_OUT.search(str(text))
+                    desc, command = uses[str(b.get("tool_use_id") or "")]
+                    tasks[tid] = {"id": tid, "line": line_num, "desc": desc,
+                                  "output_file": mo.group(1) if mo else "",
+                                  "status": "running", "read": False,
+                                  "_artifacts": [a for a in _BG_ARTIFACT.findall(command)
+                                                 if not a.startswith("/dev/")]}
+    for t in tasks.values():
+        names = [t["id"]] + [x for x in [t["output_file"]] + t.pop("_artifacts") if x]
+        t["read"] = any(ln > t["line"] and any(n in ref for n in names) for ln, ref in reads)
+    return list(tasks.values())
+
+
+def _verdict_prefill(bg):
+    """("keep open", reasons) when background work is still running or finished-but-unread; else
+    ("close?", []) -- the facts the scanner can see. Open items and Deliver stay judgement."""
+    running = [t for t in bg if t.get("status") == "running"]
+    unread = [t for t in bg if t.get("status") != "running" and not t.get("read")]
+    why = []
+    if running:
+        why.append(f"{len(running)} background task(s) without completion notice")
+    if unread:
+        why.append(f"{len(unread)} finished background result(s) unread")
+    return ("keep open", why) if why else ("close?", [])
+
+
+def _unread_background_results(path):
+    """Finished background tasks whose output was never read back (obs 0214)."""
+    return [t for t in _background_tasks(path) if t["status"] != "running" and not t["read"]]
 
 
 def _find_forks(path):
@@ -2294,14 +2519,89 @@ def _flatten(d):
     return "\n".join(p for p in parts if p)
 
 
+# 0.18.0: candidates an earlier harvest in the SAME transcript already saw are MARKED (never dropped,
+# never uncounted) so harvest dismisses them cheaply. An earlier harvest = a `--lessons` scanner run
+# before the latest genuine user prompt; the current wrap's own run comes after it. Measured
+# 2026-12-22: last-prompt records are re-written many times, so a prompt's position is its genuine
+# user record (promptId, non-harness text), not last-prompt.
+_HARNESS_TEXT = ("<task-notification", "<cross-session-message", "<system-reminder", "<local-command")
+
+
+def _genuine_prompt_lines(path):
+    out = []
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+    with fh:
+        for line_num, raw in enumerate(fh, 1):
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or d.get("type") != "user" or not d.get("promptId"):
+                continue
+            c = (d.get("message") or {}).get("content") if isinstance(d.get("message"), dict) else None
+            if isinstance(c, list):
+                c = c[0].get("text") if c and isinstance(c[0], dict) and c[0].get("type") == "text" else None
+            if isinstance(c, str) and c.strip() and not c.lstrip().startswith(_HARNESS_TEXT) \
+                    and not _is_skill_injection(c):
+                out.append(line_num)
+    return out
+
+
+_LISTED_REF = re.compile(r"(\S+\.jsonl:\d+)\s")
+
+
+def _prior_harvest_listed(path, last_prompt_line):
+    """{"<transcript>:<line>": harvest_line} for every candidate a `--lessons` run before the latest
+    genuine prompt LISTED in its own recorded output. Listed, not merely earlier: a classifier
+    upgrade surfaces old events no earlier run reported, and those are new to the harvest."""
+    runs, listed = {}, {}
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return listed
+    with fh:
+        for line_num, raw in enumerate(fh, 1):
+            if "audit-scan" not in raw and not runs:
+                continue
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            msg = d.get("message") if isinstance(d, dict) else None
+            cont = msg.get("content") if isinstance(msg, dict) else None
+            for b in cont if isinstance(cont, list) else []:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use" and b.get("name") == "Bash" and line_num < last_prompt_line:
+                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                    cmd = str(inp.get("command") or "")
+                    if "audit-scan" in cmd and "--lessons" in cmd:
+                        runs[str(b.get("id") or "")] = line_num
+                elif b.get("type") == "tool_result" and str(b.get("tool_use_id") or "") in runs:
+                    text = b.get("content")
+                    if isinstance(text, list):
+                        text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
+                    for ref in _LISTED_REF.findall(str(text or "") + " "):
+                        listed.setdefault(ref, runs[str(b.get("tool_use_id") or "")])
+    return listed
+
+
 def lessons(paths):
     """Mine deterministic lesson candidates from transcripts."""
     all_candidates = []
     for path in paths:
         scan = Scan(path).run()
         candidates = _extract_lesson_candidates(scan)
+        prompts = _genuine_prompt_lines(path)
+        listed = _prior_harvest_listed(path, prompts[-1]) if prompts else {}
         for c in candidates:
             c["transcript"] = os.path.basename(path)
+            seen = listed.get(f"{c['transcript']}:{c.get('line')}")
+            if seen:
+                c["seen_at"] = seen
         all_candidates.extend(candidates)
     # 0.16.3: the 0.13.13 RECALL GAP report is retired — every lesson-shaped write line is now
     # itself a durable-write candidate (same detector feeds both), so a gap can no longer occur.
@@ -2338,7 +2638,9 @@ def lessons(paths):
         return 0
 
     # Summary line the main skill reads
-    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks, {cfmt('durable-write', c_dw)} durable-writes)")
+    n_seen = sum(1 for c in all_candidates if c.get("seen_at"))
+    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks, {cfmt('durable-write', c_dw)} durable-writes)"
+          + (f" — {n_seen} already seen by an earlier harvest (marked; dismiss unless it adds something)" if n_seen else ""))
 
     # Group by type for display
     by_type = collections.defaultdict(list)
@@ -2350,8 +2652,9 @@ def lessons(paths):
         if typ not in by_type:
             continue
         print(f"\n  [{typ.upper()}]")
-        for c in by_type[typ][:MAX_PER_SECTION]:
-            print(f"    {c['transcript']}:{c['line']}  {c['excerpt']}")
+        for c in sorted(by_type[typ], key=lambda c: bool(c.get("seen_at")))[:MAX_PER_SECTION]:
+            mark = f"  [seen by harvest @L{c['seen_at']}]" if c.get("seen_at") else ""
+            print(f"    {c['transcript']}:{c['line']}  {c['excerpt']}{mark}")
         if len(by_type[typ]) > MAX_PER_SECTION:
             print(f"    … {len(by_type[typ]) - MAX_PER_SECTION} more")
 
@@ -2369,7 +2672,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(
         prog="audit-scan.py",
         description="✍️ Extract audit-relevant facts from Claude Code transcripts without loading "
-                    "them into context. Read-only.")
+                    "them into context. Read-only. Report sections: MODE, STILL RUNNING, "
+                    "UNREAD BACKGROUND RESULTS, PEERS, HANDOFF RECORDS NAMED, "
+                    "SESSION VERDICT (prefill), LESSON CANDIDATES (--lessons), plus durable "
+                    "records, follow-up store verdict, commits/tags/releases, automation "
+                    "changed, GAPS; --json emits the same under stable keys.")
     p.add_argument("file", nargs="*", help="explicit transcript path(s); overrides selection")
     p.add_argument("--project", help="project dir under ~/.claude/projects (substring ok); "
                                      "default is the one for $PWD")
@@ -2469,6 +2776,7 @@ def main(argv=None):
             # class of wrong answer the printed verdict exists to prevent.
             "followup_store": (_followup_store()[0] or "none"),
             "followup_store_ref": _followup_store()[1],
+            "mode": _wrap_mode(s.prompts, _is_self(s))[0],
             "transcript": s.path, "bytes": s.bytes, "records": s.lines,
             "unparseable": s.bad_lines, "unusable": s.odd_records,
             "session_ids": sorted(s.session_ids), "first": s.first_ts, "last": s.last_ts,
@@ -2486,6 +2794,11 @@ def main(argv=None):
             "plugins": sorted(s.plugins), "skills": sorted(s.skills),
             "redaction": redaction_status(),
             "unread_background": _unread_background_results(s.path),
+            "background": _background_tasks(s.path),
+            "verdict_prefill": _verdict_prefill(_background_tasks(s.path))[0],
+            "peers": _peers(os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+                            or next(iter(sorted(s.session_ids)), ""), _sessions_dir()),
+            "messages": _cross_session_messages(s.path),
             "forks": _find_forks(s.path),
         } for s in scans], indent=1))
         return 0
