@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.17.4] — 2026-12-21 — the schema-error class catches the harness's own tool schema violations
+
+### Fixed — the schema-error class catches the harness's own tool schema violations
+
+- Two measured shapes from session e565947e (2026-12-20) reported `0 schema-errors` while the
+  transcript held two: the `Read` pages= rejection ("Invalid pages parameter: ... not a list")
+  and the ScheduleWakeup missing-params message ("`delaySeconds` and `reason` are required when
+  `stop` is not true."). Neither matched `_LESSON_SCHEMA_ERROR`. Both patterns are now added,
+  fitted to the measured wording, with a corpus fixture carrying both messages verbatim and an
+  app-usage near-miss negative (`NEG-USAGE`) that must stay unflagged.
+- Residual, accepted and documented at the regex: an application error using the same shapes
+  also fires — the class is advisory and candidates are dispositioned at harvest. Plausible
+  but unmeasured variants (singular "is required when", kebab-case params, serial commas)
+  deliberately wait for a real occurrence, per the measured-shapes rule.
+- Extends task-observer observation 130 (scanner self-tests must cover each supported record
+  protocol) with a measured instance; the corpus self-test watched the fixture fail before the
+  regex change and pass after.
+
+Gates: `--self-test` 45/45 across 7 classes; suite 20/20 (merged with 0.17.3's main first);
+portable/ rebuilt.
+
 ## [0.17.3] — 2026-12-21 — the keyword wrap is the full close-out
 
 ### Changed
