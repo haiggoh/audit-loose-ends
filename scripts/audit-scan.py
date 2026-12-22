@@ -1200,11 +1200,17 @@ def report(scans, args):
             out.append("  follow-up store: none (nothing to reconcile; use the memory route)")
         if s.subagents:
             out.append(f"  subagents   {s.subagents} sidechain record(s)")
-        unread = _unread_background_results(s.path)
+        bg = _background_tasks(s.path)
+        running = [t for t in bg if t["status"] == "running"]
+        unread = [t for t in bg if t["status"] != "running" and not t["read"]]
+        if running:
+            out.append(f"  STILL RUNNING (no completion notice): {len(running)} — wait for it or say it is safe to close")
+            for u in running[:5]:
+                out.append(f"    line {u['line']}: {u['id']}  {u['desc'] or 'background task'}")
         if unread:
             out.append(f"  UNREAD BACKGROUND RESULTS: {len(unread)} — completion is not a read (obs 0214)")
             for u in unread[:5]:
-                out.append(f"    line {u['line']}: {u['desc'] or u['id'] or 'background task'}")
+                out.append(f"    line {u['line']}: {u['id']} [{u['status']}]  {u['desc'] or 'background task'}")
         forks = _find_forks(s.path)
         if forks:
             out.append(f"  FORKS       {len(forks)} resumed fork(s) share this transcript's uuids — audit only the unique tail (obs 0183)")
@@ -2211,15 +2217,44 @@ def _lesson_write_info(lines, wline):
     return None
 
 
-def _unread_background_results(path):
-    """obs 0214: run_in_background tool_uses whose result was never read back. A completion
-    notice means the task finished, not that its output was used."""
+# Two measured launch texts: an explicit run_in_background call, and a foreground call the harness
+# auto-moved to the background at its 120 s timeout (no flag on the tool_use).
+_BG_LAUNCH = re.compile(r"(?:Command running in background with ID: (\S+?)\.(?:\s|$)"
+                        r"|moved to the background \(ID: (\S+?)\))")
+# Paths the launch command itself writes (redirect targets): reading one of those is reading the result.
+_BG_ARTIFACT = re.compile(r"(?:^|[\s=>'\"])(/[^\s'\";|&<>()]+)")
+_BG_OUT = re.compile(r"Output is being written to: (\S+?)\.?(?:\s|$)")
+_BG_NOTICE_ID = re.compile(r"<task-id>(.+?)</task-id>")
+_BG_NOTICE_STATUS = re.compile(r"<status>(.+?)</status>")
+
+
+def _standalone_notice(d):
+    """The notification text when THIS record is a task notification, else None. A notice quoted
+    inside a tool_result (a grep of a transcript) is data, not a completion -- so only a
+    queue-operation's content string or a user record whose whole content is the notice counts."""
+    if d.get("type") == "queue-operation":
+        c = d.get("content")
+    elif d.get("type") == "user":
+        c = (d.get("message") or {}).get("content") if isinstance(d.get("message"), dict) else None
+        if isinstance(c, list) and len(c) == 1 and isinstance(c[0], dict) and c[0].get("type") == "text":
+            c = c[0].get("text")
+    else:
+        return None
+    return c if isinstance(c, str) and c.lstrip().startswith("<task-notification>") else None
+
+
+def _background_tasks(path):
+    """0.18.0: every Bash run_in_background launch in the transcript, from the MEASURED shapes: the
+    launch tool_result names the task id and output file; a standalone <task-notification> carries
+    its status (written twice by the harness -- de-duplicated by id). status = running until a
+    notice arrives; read = a later Read/Bash names the id or the output file (obs 0214: a completion
+    notice means the task finished, not that its output was used)."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             lines = fh.read().splitlines()
     except OSError:
-        return []   # transcript gone between Scan and report — nothing to read
-    bg, out_paths, reads = [], {}, []
+        return []   # transcript gone between Scan and report -- nothing to read
+    uses, tasks, reads = {}, {}, []
     for line_num, raw in enumerate(lines, 1):
         raw = raw.strip()
         if not raw:
@@ -2230,29 +2265,49 @@ def _unread_background_results(path):
             continue
         if not isinstance(d, dict):
             continue
-        if d.get("output-file") and d.get("task-id"):
-            out_paths[str(d["task-id"])] = str(d["output-file"])
+        notice = _standalone_notice(d)
+        if notice:
+            mid, mst = _BG_NOTICE_ID.search(notice), _BG_NOTICE_STATUS.search(notice)
+            if mid and mid.group(1) in tasks and mst:
+                tasks[mid.group(1)]["status"] = mst.group(1).strip()
+            continue
         msg = d.get("message") or {}
         cont = msg.get("content") if isinstance(msg, dict) else None
-        uses = [b for b in cont if isinstance(b, dict) and b.get("type") == "tool_use"] \
-            if isinstance(cont, list) else []
-        for u in uses:
-            name, inp = u.get("name") or "", u.get("input") or {}
-            if name == "run_in_background":
-                bg.append({"id": str(u.get("id") or ""), "line": line_num,
-                           "desc": str(inp.get("description") or "")[:80]})
-            elif name == "Read":
-                reads.append((line_num, str(inp.get("file_path") or "")))
-            elif name == "Bash":
-                reads.append((line_num, str(inp.get("command") or "")))
-    unread = []
-    for b in bg:
-        my = out_paths.get(b["id"], "")
-        hit = any(ln > b["line"] and (b["id"] in ref or (my and my in ref))
-                  for ln, ref in reads)
-        if not hit:
-            unread.append(b)
-    return unread
+        for b in cont if isinstance(cont, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                name, inp = b.get("name") or "", b.get("input") or {}
+                if name == "Bash":
+                    uses[str(b.get("id") or "")] = (str(inp.get("description") or "")[:80],
+                                                    str(inp.get("command") or ""))
+                if name == "Read":
+                    reads.append((line_num, str(inp.get("file_path") or "")))
+                elif name == "Bash":
+                    reads.append((line_num, str(inp.get("command") or "")))
+            elif b.get("type") == "tool_result" and str(b.get("tool_use_id") or "") in uses:
+                text = b.get("content")
+                if isinstance(text, list):
+                    text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
+                m = _BG_LAUNCH.search(str(text or ""))
+                tid = (m.group(1) or m.group(2)) if m else None
+                if tid and tid not in tasks:
+                    mo = _BG_OUT.search(str(text))
+                    desc, command = uses[str(b.get("tool_use_id"))]
+                    tasks[tid] = {"id": tid, "line": line_num, "desc": desc,
+                                  "output_file": mo.group(1) if mo else "",
+                                  "status": "running", "read": False,
+                                  "_artifacts": [a for a in _BG_ARTIFACT.findall(command)
+                                                 if "/" in a[1:] and not a.startswith(("/dev/", "/usr/", "/bin/", "/opt/"))]}
+    for t in tasks.values():
+        names = [t["id"]] + [x for x in [t["output_file"]] + t.pop("_artifacts") if x]
+        t["read"] = any(ln > t["line"] and any(n in ref for n in names) for ln, ref in reads)
+    return list(tasks.values())
+
+
+def _unread_background_results(path):
+    """Finished background tasks whose output was never read back (obs 0214)."""
+    return [t for t in _background_tasks(path) if t["status"] != "running" and not t["read"]]
 
 
 def _find_forks(path):
@@ -2517,6 +2572,7 @@ def main(argv=None):
             "plugins": sorted(s.plugins), "skills": sorted(s.skills),
             "redaction": redaction_status(),
             "unread_background": _unread_background_results(s.path),
+            "background": _background_tasks(s.path),
             "forks": _find_forks(s.path),
         } for s in scans], indent=1))
         return 0

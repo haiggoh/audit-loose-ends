@@ -1843,26 +1843,89 @@ def _write(path, recs):
     return path
 
 
-def _bg_recs(read_back):
-    recs = [
-        {"type": "assistant", "uuid": "u1", "message": {"content": [
-            {"type": "tool_use", "id": "bg1", "name": "run_in_background",
-             "input": {"description": "QC dispatch wave"}}]}},
-        {"type": "task-notification", "task-id": "bg1", "output-file": "/tmp/x/tasks/bg1.output"},
+# 0.18.0 Task 2: MEASURED record shapes (session bcb8b177, 2026-12-22). The pre-0.18 fixture modelled a
+# tool NAMED run_in_background and a top-level task-id record -- neither occurs, so the detector never
+# fired on a real transcript while this test stayed green.
+def _bg_launch(use_id, task_id, desc):
+    out = f"/tmp/x/tasks/{task_id}.output"
+    return [
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": use_id, "name": "Bash",
+             "input": {"command": "sleep 1", "description": desc, "run_in_background": True}}]}},
+        {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": use_id,
+             "content": f"Command running in background with ID: {task_id}. Output is being "
+                        f"written to: {out}. You will be notified when it completes."}]}},
     ]
-    if read_back:
-        recs.append({"type": "assistant", "uuid": "u2", "message": {"content": [
-            {"type": "tool_use", "id": "r1", "name": "Read",
-             "input": {"file_path": "/tmp/x/tasks/bg1.output"}}]}})
+
+
+def _bg_notice_xml(task_id, status):
+    return (f"<task-notification>\n<task-id>{task_id}</task-id>\n<tool-use-id>x</tool-use-id>\n"
+            f"<output-file>/tmp/x/tasks/{task_id}.output</output-file>\n<status>{status}</status>\n"
+            f"<summary>Background command \"t\" {status}</summary>\n</task-notification>")
+
+
+def _bg_notice(task_id, status):
+    # the harness writes the notice twice: a queue-operation enqueue and a user record
+    return [{"type": "queue-operation", "operation": "enqueue", "content": _bg_notice_xml(task_id, status)},
+            {"type": "user", "message": {"role": "user", "content": _bg_notice_xml(task_id, status)}}]
+
+
+def _bg_read(path):
+    return [{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "rd-" + path[-12:], "name": "Read", "input": {"file_path": path}}]}}]
+
+
+def _bg_fixture():
+    recs = []
+    recs += _bg_launch("uE", "tE", "late completion")             # E: completes ~400 records later
+    recs += _bg_launch("uA", "tA", "done and read")
+    recs += _bg_notice("tA", "completed") + _bg_read("/tmp/x/tasks/tA.output")
+    recs += _bg_launch("uB", "tB", "failed, never read")
+    recs += _bg_notice("tB", "failed")
+    recs += _bg_launch("uC", "tC", "no notice yet")
+    recs += _bg_launch("uD", "tD", "notice only quoted")
+    recs.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "g1",
+                 "content": "grep hit:\n" + _bg_notice_xml("tD", "completed")}]}})
+    recs += [{"type": "user", "message": {"content": "filler"}}] * 395
+    recs += _bg_notice("tE", "completed") + _bg_read("/tmp/x/tasks/tE.output")
+    # F: a FOREGROUND call auto-moved to the background at the 120 s tool timeout (measured
+    # bcb8b177, task b2vl96dmv) -- no run_in_background flag on the tool_use.
+    recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uF", "name": "Bash",
+              "input": {"command": "pytest > /tmp/x/suite.txt 2>&1", "description": "slow suite"}}]}},
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "uF",
+              "content": "Command did not complete within its 120s timeout and was moved to the background "
+                         "(ID: tF). Output is being written to: /tmp/x/tasks/tF.output. You will be notified."}]}}]
+    # G: the result was read through the launch command's own redirect target, not the output file
+    # (measured: brtjnqr3t wrote > /tmp/ale175-review.json, which was then read) -- that IS a read.
+    recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uG", "name": "Bash",
+              "input": {"command": "dispatch < p.json > /tmp/x/review.json 2> /tmp/x/review.err",
+                        "description": "review via redirect", "run_in_background": True}}]}},
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "uG",
+              "content": "Command running in background with ID: tG. Output is being written to: "
+                         "/tmp/x/tasks/tG.output. You will be notified when it completes."}]}}]
+    recs += _bg_notice("tG", "completed") + _bg_read("/tmp/x/review.json")
     return recs
 
 
 def test_obs0214_unread_background_results(tmp=None):
     d = tempfile.mkdtemp()
-    unread = _write(os.path.join(d, "a.jsonl"), _bg_recs(False))
-    read = _write(os.path.join(d, "b.jsonl"), _bg_recs(True))
-    assert [b["id"] for b in A._unread_background_results(unread)] == ["bg1"]
-    assert A._unread_background_results(read) == []
+    path = _write(os.path.join(d, "bg.jsonl"), _bg_fixture())
+    tasks = {t["id"]: t for t in A._background_tasks(path)}
+    assert sorted(tasks) == ["tA", "tB", "tC", "tD", "tE", "tF", "tG"], sorted(tasks)  # one per task despite 2 notices
+    assert tasks["tF"]["status"] == "running" and tasks["tF"]["desc"] == "slow suite", tasks["tF"]
+    assert tasks["tG"]["read"], "reading the launch command's redirect target is a read"
+    assert tasks["tA"]["status"] == "completed" and tasks["tA"]["read"], tasks["tA"]
+    assert tasks["tB"]["status"] == "failed" and not tasks["tB"]["read"], tasks["tB"]
+    assert tasks["tC"]["status"] == "running", tasks["tC"]
+    assert tasks["tD"]["status"] == "running", "a QUOTED notice is not a completion"
+    assert tasks["tE"]["status"] == "completed" and tasks["tE"]["read"], tasks["tE"]
+    assert tasks["tC"]["desc"] == "no notice yet" and tasks["tA"]["output_file"] == "/tmp/x/tasks/tA.output"
+    assert [b["id"] for b in A._unread_background_results(path)] == ["tB"]
+    digest = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True,
+                            timeout=30).stdout
+    assert "STILL RUNNING" in digest and "no notice yet" in digest, digest[-800:]
+    assert "UNREAD BACKGROUND RESULTS" in digest and "failed, never read" in digest
 
 
 def test_obs0183_forks_detected_by_shared_uuids():
