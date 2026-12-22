@@ -2360,6 +2360,58 @@ if _loc_c and _loc_de != _loc_c:
 else:
     print("  skip: de_DE.UTF-8 has no effect on ps lstart here")
 
+# --- final-QC review fixes (out-of-family dispatch, Gemini 3.8 Flash, 2026-12-22) ---
+# Six verified findings; each test was watched RED before its fix.
+print("== final QC review fixes ==")
+# F1: a launch pair with missing ids must not KeyError the scan (was: uses[str(None)])
+_fx = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+        "input": {"command": "sleep 1", "run_in_background": True}}]}},
+       {"type": "user", "message": {"content": [{"type": "tool_result",
+        "content": "Command running in background with ID: fx9. Output is being written to: /tmp/x/fx9.output."}]}}]
+_fxp = _write(os.path.join(tempfile.mkdtemp(), "fx.jsonl"), _fx)
+eq([t["id"] for t in A._background_tasks(_fxp)], ["fx9"], "a launch pair with missing ids still yields the task")
+_fxrc = subprocess.run([sys.executable, SCRIPT, _fxp], capture_output=True, text=True, timeout=30)
+eq(_fxrc.returncode, 0, "the digest does not crash on a tool pair with missing ids")
+# F2: the same shape in the lessons path (was: runs[str(None)])
+_fxr = [{"type": "user", "promptId": "p1", "message": {"role": "user", "content": "start"}},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+          "input": {"command": "~/x/audit-scan.py --lessons"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result",
+          "content": "LESSON CANDIDATES (1)\n  [DECISION]\n    fxr.jsonl:1  example\n"}]}},
+        {"type": "user", "promptId": "p2", "message": {"role": "user", "content": "wrap"}}]
+eq(sorted(A._prior_harvest_listed(_write(os.path.join(tempfile.mkdtemp(), "fxr.jsonl"), _fxr), 4)),
+   ["fxr.jsonl:1"], "a lessons pair with missing ids still lists the candidate")
+# F3: cross-session attribute order must not matter
+_fxt = os.path.join(tempfile.mkdtemp(), "fxm.jsonl")
+_write(_fxt, [{"type": "user", "sessionId": "s1", "message": {"role": "user", "content":
+    '<cross-session-message from-name="peer-a" from-session="sess-a">state moved</cross-session-message>'}}])
+eq(A._cross_session_messages(_fxt)["received"],
+   [{"from_session": "sess-a", "from_name": "peer-a", "line": 1}],
+   "attribute order in the tag does not matter")
+# F4: a RELATIVE handoff path is named (the plan's regex has no leading /)
+_fxh = os.path.join(tempfile.mkdtemp(), "fxh.jsonl")
+_write(_fxh, [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "r1",
+    "name": "Read", "input": {"file_path": "docs/handoff-notes.md"}}]}}])
+eq(A._cross_session_messages(_fxh)["handoffs"], ["docs/handoff-notes.md"], "a relative handoff path is named")
+# F5: --json excludes the scanned session from peers even without CLAUDE_CODE_SESSION_ID
+_fxs = tempfile.mkdtemp()
+_reg(_fxs, "selfrow", os.getpid(), _own_procstart_utc(), "selfsess-json")
+_fxj = subprocess.run([sys.executable, SCRIPT, "--json",
+                       _write(os.path.join(tempfile.mkdtemp(), "fxs.jsonl"),
+                              [{"type": "user", "sessionId": "selfsess-json", "promptId": "p1",
+                                "message": {"role": "user", "content": "hi"}}])],
+                      capture_output=True, text=True, timeout=30,
+                      env={k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_SESSION_ID"}
+                          | {"AUDIT_SESSIONS_DIR": _fxs})
+_fxpeers = json.loads(_fxj.stdout)[0]["peers"]
+check(all(p["session_id"] != "selfsess-json" for p in _fxpeers),
+      "--json never lists the scanned session as its own peer (no CLAUDE_CODE_SESSION_ID)",
+      f"peers={_fxpeers!r} rc={_fxj.returncode} err={_fxj.stderr[-200:]!r}")
+# F6: --help names every new section (plan Global Constraint)
+_fxhelp = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True, timeout=30).stdout
+for _sec in ("MODE", "STILL RUNNING", "PEERS", "SESSION VERDICT (prefill)"):
+    check(_sec in _fxhelp, f"--help names the {_sec} section")
+
 print()
 if _fail:
     print(f"FAILURES: {_fail}")

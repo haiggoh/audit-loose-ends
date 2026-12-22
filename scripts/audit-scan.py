@@ -1170,8 +1170,9 @@ def _wrap_mode(prompts, is_self):
 # the registry writes procStart in UTC while `ps -o lstart=` prints LOCAL time, so the two are
 # compared as instants, never as strings. ps also obeys LC_TIME (a de_DE shell prints
 # "Di. 22 Dez. ..."), so the ps call pins LC_ALL=C — the registry's English convention.
-_XSM_IN = re.compile(r'<cross-session-message\b[^>]*?from-session="([^"]*)"[^>]*?from-name="([^"]*)"')
-_HANDOFF = re.compile(r"(/[^\s'\";|&<>()]*handoff[^/\s'\";|&<>()]*\.md)")
+_XSM_IN = re.compile(r'<cross-session-message\b[^>]*?from-session="([^"]*)"[^>]*?from-name="([^"]*)"'
+                     r'|<cross-session-message\b[^>]*?from-name="([^"]*)"[^>]*?from-session="([^"]*)"')
+_HANDOFF = re.compile(r"(?<![\w./-])([^\s'\";|&<>()]*handoff[^/\s'\";|&<>()]*\.md)")
 
 
 def _sessions_dir():
@@ -1243,7 +1244,8 @@ def _cross_session_messages(path):
                     [b.get("text") for b in cont or [] if isinstance(b, dict) and b.get("type") == "text"]
                 for t in texts:
                     for m in _XSM_IN.finditer(str(t or "")):
-                        received.append({"from_session": m.group(1), "from_name": m.group(2), "line": line_num})
+                        fs, fn = (m.group(1), m.group(2)) if m.group(1) is not None else (m.group(4), m.group(3))
+                        received.append({"from_session": fs, "from_name": fn, "line": line_num})
             elif d.get("type") == "assistant" and isinstance(cont, list):
                 for b in cont:
                     if not (isinstance(b, dict) and b.get("type") == "tool_use"):
@@ -2418,7 +2420,7 @@ def _background_tasks(path):
                 tid = (m.group(1) or m.group(2)) if m else None
                 if tid and tid not in tasks:
                     mo = _BG_OUT.search(str(text))
-                    desc, command = uses[str(b.get("tool_use_id"))]
+                    desc, command = uses[str(b.get("tool_use_id") or "")]
                     tasks[tid] = {"id": tid, "line": line_num, "desc": desc,
                                   "output_file": mo.group(1) if mo else "",
                                   "status": "running", "read": False,
@@ -2583,7 +2585,7 @@ def _prior_harvest_listed(path, last_prompt_line):
                     if isinstance(text, list):
                         text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
                     for ref in _LISTED_REF.findall(str(text or "") + " "):
-                        listed.setdefault(ref, runs[str(b.get("tool_use_id"))])
+                        listed.setdefault(ref, runs[str(b.get("tool_use_id") or "")])
     return listed
 
 
@@ -2670,7 +2672,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(
         prog="audit-scan.py",
         description="✍️ Extract audit-relevant facts from Claude Code transcripts without loading "
-                    "them into context. Read-only.")
+                    "them into context. Read-only. Report sections: MODE, STILL RUNNING, "
+                    "UNREAD BACKGROUND RESULTS, PEERS, HANDOFF RECORDS NAMED, "
+                    "SESSION VERDICT (prefill), LESSON CANDIDATES (--lessons), plus durable "
+                    "records, follow-up store verdict, commits/tags/releases, automation "
+                    "changed, GAPS; --json emits the same under stable keys.")
     p.add_argument("file", nargs="*", help="explicit transcript path(s); overrides selection")
     p.add_argument("--project", help="project dir under ~/.claude/projects (substring ok); "
                                      "default is the one for $PWD")
@@ -2790,7 +2796,8 @@ def main(argv=None):
             "unread_background": _unread_background_results(s.path),
             "background": _background_tasks(s.path),
             "verdict_prefill": _verdict_prefill(_background_tasks(s.path))[0],
-            "peers": _peers(os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip(), _sessions_dir()),
+            "peers": _peers(os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+                            or next(iter(sorted(s.session_ids)), ""), _sessions_dir()),
             "messages": _cross_session_messages(s.path),
             "forks": _find_forks(s.path),
         } for s in scans], indent=1))
