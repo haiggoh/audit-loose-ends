@@ -2499,14 +2499,88 @@ def _flatten(d):
     return "\n".join(p for p in parts if p)
 
 
+# 0.18.0: candidates an earlier harvest in the SAME transcript already saw are MARKED (never dropped,
+# never uncounted) so harvest dismisses them cheaply. An earlier harvest = a `--lessons` scanner run
+# before the latest genuine user prompt; the current wrap's own run comes after it. Measured
+# 2026-12-22: last-prompt records are re-written many times, so a prompt's position is its genuine
+# user record (promptId, non-harness text), not last-prompt.
+_HARNESS_TEXT = ("<task-notification", "<cross-session-message", "<system-reminder", "<local-command")
+
+
+def _genuine_prompt_lines(path):
+    out = []
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+    with fh:
+        for line_num, raw in enumerate(fh, 1):
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or d.get("type") != "user" or not d.get("promptId"):
+                continue
+            c = (d.get("message") or {}).get("content") if isinstance(d.get("message"), dict) else None
+            if isinstance(c, list):
+                c = c[0].get("text") if c and isinstance(c[0], dict) and c[0].get("type") == "text" else None
+            if isinstance(c, str) and c.strip() and not c.lstrip().startswith(_HARNESS_TEXT) \
+                    and not _is_skill_injection(c):
+                out.append(line_num)
+    return out
+
+
+_LISTED_REF = re.compile(r"(\S+\.jsonl:\d+)\s")
+
+
+def _prior_harvest_listed(path, last_prompt_line):
+    """{"<transcript>:<line>": harvest_line} for every candidate a `--lessons` run before the latest
+    genuine prompt LISTED in its own recorded output. Listed, not merely earlier: a classifier
+    upgrade surfaces old events no earlier run reported, and those are new to the harvest."""
+    runs, listed = {}, {}
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return listed
+    with fh:
+        for line_num, raw in enumerate(fh, 1):
+            if "audit-scan" not in raw and not runs:
+                continue
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            msg = d.get("message") if isinstance(d, dict) else None
+            cont = msg.get("content") if isinstance(msg, dict) else None
+            for b in cont if isinstance(cont, list) else []:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use" and b.get("name") == "Bash" and line_num < last_prompt_line:
+                    cmd = str((b.get("input") or {}).get("command") or "")
+                    if "audit-scan" in cmd and "--lessons" in cmd:
+                        runs[str(b.get("id") or "")] = line_num
+                elif b.get("type") == "tool_result" and str(b.get("tool_use_id") or "") in runs:
+                    text = b.get("content")
+                    if isinstance(text, list):
+                        text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
+                    for ref in _LISTED_REF.findall(str(text or "") + " "):
+                        listed.setdefault(ref, runs[str(b.get("tool_use_id"))])
+    return listed
+
+
 def lessons(paths):
     """Mine deterministic lesson candidates from transcripts."""
     all_candidates = []
     for path in paths:
         scan = Scan(path).run()
         candidates = _extract_lesson_candidates(scan)
+        prompts = _genuine_prompt_lines(path)
+        listed = _prior_harvest_listed(path, prompts[-1]) if prompts else {}
         for c in candidates:
             c["transcript"] = os.path.basename(path)
+            seen = listed.get(f"{c['transcript']}:{c.get('line')}")
+            if seen:
+                c["seen_at"] = seen
         all_candidates.extend(candidates)
     # 0.16.3: the 0.13.13 RECALL GAP report is retired — every lesson-shaped write line is now
     # itself a durable-write candidate (same detector feeds both), so a gap can no longer occur.
@@ -2543,7 +2617,9 @@ def lessons(paths):
         return 0
 
     # Summary line the main skill reads
-    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks, {cfmt('durable-write', c_dw)} durable-writes)")
+    n_seen = sum(1 for c in all_candidates if c.get("seen_at"))
+    print(f"lessons: {total} candidates ({cfmt('correction', c_corr)} corrections, {c_queued} queued-prompt, {cfmt('retry-after-fail', c_retry)} retries, {cfmt('decision', c_dec)} decisions, {cfmt('self-correction', c_self)} self-corrections, {cfmt('schema-error', c_schema)} schema-errors, {cfmt('guard-block', c_guard)} guard-blocks, {cfmt('durable-write', c_dw)} durable-writes)"
+          + (f" — {n_seen} already seen by an earlier harvest (marked; dismiss unless it adds something)" if n_seen else ""))
 
     # Group by type for display
     by_type = collections.defaultdict(list)
@@ -2555,8 +2631,9 @@ def lessons(paths):
         if typ not in by_type:
             continue
         print(f"\n  [{typ.upper()}]")
-        for c in by_type[typ][:MAX_PER_SECTION]:
-            print(f"    {c['transcript']}:{c['line']}  {c['excerpt']}")
+        for c in sorted(by_type[typ], key=lambda c: bool(c.get("seen_at")))[:MAX_PER_SECTION]:
+            mark = f"  [seen by harvest @L{c['seen_at']}]" if c.get("seen_at") else ""
+            print(f"    {c['transcript']}:{c['line']}  {c['excerpt']}{mark}")
         if len(by_type[typ]) > MAX_PER_SECTION:
             print(f"    … {len(by_type[typ]) - MAX_PER_SECTION} more")
 

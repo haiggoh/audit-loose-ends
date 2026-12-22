@@ -2262,6 +2262,51 @@ _bad = subprocess.run([sys.executable, SCRIPT, _mt], capture_output=True, text=T
 check(_bad.returncode == 2 and "AUDIT_SESSIONS_DIR" in _bad.stderr,
       "a set-but-missing AUDIT_SESSIONS_DIR fails loudly", f"rc={_bad.returncode} {_bad.stderr[-200:]}")
 
+# --- 0.18.0 Task 4: candidates an earlier harvest already saw are MARKED, never dropped ---
+# Measured 2026-12-22: last-prompt records are re-written many times (same text, later lines), so
+# the prompt's position is the genuine user record (promptId, non-harness text), not last-prompt.
+print("== 0.18.0 Task 4: harvest re-detections ==")
+
+
+def _h_prompt(text):
+    return {"type": "user", "promptId": "p-" + text, "message": {"role": "user", "content": text}}
+
+
+def _h_err(tid, label):
+    return {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result",
+            "tool_use_id": tid, "is_error": True, "content": f"InputValidationError: {label} Expected array, got str"}]}}
+
+
+def _h_lessons_run(tid):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": "Bash",
+            "input": {"command": "~/x/scripts/audit-scan.py --lessons"}}]}}
+
+
+# "Seen" means the earlier harvest's OWN OUTPUT listed it -- not merely that it happened before:
+# a classifier upgrade (0.17.4 schema shapes) surfaces old events no earlier run ever reported.
+def _h_lessons_out(tid, listed):
+    return {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid,
+            "content": "LESSON CANDIDATES (1)\n  [SCHEMA-ERROR]\n" + "".join(f"    {x}  ...\n" for x in listed)}]}}
+
+
+_hrecs = [_h_prompt("start work"), _h_err("e1", "OLD-EVENT"), _h_err("e0", "UNREPORTED-OLD"),
+          _h_lessons_run("h1"), _h_lessons_out("h1", ["h.jsonl:2"]),
+          _h_prompt("wrap"), _h_err("e2", "NEW-EVENT"), _h_lessons_run("h2"),
+          {"type": "last-prompt", "lastPrompt": "wrap"}]   # a late re-record must not move the prompt
+_hp = _write(os.path.join(tempfile.mkdtemp(), "h.jsonl"), _hrecs)
+_hr = run_audit([_hp, "--lessons"])
+_old = [ln for ln in _hr.stdout.splitlines() if "OLD-EVENT" in ln]
+_new = [ln for ln in _hr.stdout.splitlines() if "NEW-EVENT" in ln]
+check(len(_old) == 1 and "[seen by harvest @L4]" in _old[0], "a candidate an earlier harvest listed is marked", _old)
+_unrep = [ln for ln in _hr.stdout.splitlines() if "UNREPORTED-OLD" in ln]
+check(len(_unrep) == 1 and "seen by harvest" not in _unrep[0],
+      "an old event the earlier harvest never listed is NOT marked", _unrep)
+check(len(_new) == 1 and "seen by harvest" not in _new[0], "a candidate after it is not marked", _new)
+check("3 schema-errors" in _hr.stdout, "marked candidates still count (never dropped)", _hr.stdout[-400:])
+check("1 already seen by an earlier harvest" in _hr.stdout, "the summary names how many were seen")
+_hr2 = run_audit([_write(os.path.join(tempfile.mkdtemp(), "h2.jsonl"), _hrecs[5:]), "--lessons"])
+check("seen by harvest" not in _hr2.stdout, "the current wrap's own --lessons run is not an earlier harvest")
+
 print()
 if _fail:
     print(f"FAILURES: {_fail}")
