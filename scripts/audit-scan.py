@@ -35,6 +35,7 @@ READ-ONLY. This never writes to a transcript, a store, or a repo.
 """
 
 import argparse
+import calendar
 import collections
 import fnmatch
 import glob
@@ -43,7 +44,9 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import time
 
 PROJECTS_DIR = os.path.expanduser("~/.claude/projects")
 
@@ -1162,6 +1165,96 @@ def _wrap_mode(prompts, is_self):
     return "keyword-wrap", p[:80]
 
 
+# --- PEERS (0.18.0): who the Deliver block delivers to ----------------------------------------
+# Live = the registry's pid exists AND its start time matches (pids recycle). Measured 2026-12-22:
+# the registry writes procStart in UTC while `ps -o lstart=` prints LOCAL time, so the two are
+# compared as instants, never as strings.
+_XSM_IN = re.compile(r'<cross-session-message\b[^>]*?from-session="([^"]*)"[^>]*?from-name="([^"]*)"')
+_HANDOFF = re.compile(r"(/[^\s'\";|&<>()]*handoff[^/\s'\";|&<>()]*\.md)")
+
+
+def _sessions_dir():
+    env = os.environ.get("AUDIT_SESSIONS_DIR")
+    if env is not None:
+        if not os.path.isdir(env):
+            print(f"audit-scan: AUDIT_SESSIONS_DIR={env!r} is set but is not a directory", file=sys.stderr)
+            sys.exit(2)
+        return env
+    return os.path.expanduser("~/.claude/sessions")
+
+
+def _proc_alive(pid, proc_start_utc):
+    try:
+        os.kill(int(pid), 0)
+    except (OSError, ValueError, TypeError):
+        return False
+    try:
+        lst = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True,
+                             text=True, timeout=5).stdout
+        local = time.mktime(time.strptime(" ".join(lst.split()), "%a %b %d %H:%M:%S %Y"))
+        reg = calendar.timegm(time.strptime(" ".join(str(proc_start_utc).split()), "%a %b %d %H:%M:%S %Y"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return abs(local - reg) <= 2
+
+
+def _peers(self_id, sessions_dir):
+    """Live sessions in the registry, self excluded: name, session_id, cwd, status, kind."""
+    peers = []
+    try:
+        names = sorted(n for n in os.listdir(sessions_dir) if n.endswith(".json"))
+    except OSError:
+        return []
+    for n in names:
+        try:
+            with open(os.path.join(sessions_dir, n), encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or not d.get("sessionId") or d.get("sessionId") == self_id:
+            continue
+        if not _proc_alive(d.get("pid"), d.get("procStart")):
+            continue
+        peers.append({"name": str(d.get("name") or ""), "session_id": str(d["sessionId"]),
+                      "cwd": str(d.get("cwd") or ""), "status": str(d.get("status") or ""),
+                      "kind": str(d.get("kind") or "")})
+    return peers
+
+
+def _cross_session_messages(path):
+    """{"sent": [{"to", "line"}], "received": [{"from_session", "from_name", "line"}], "handoffs": [paths]}."""
+    sent, received, handoffs = [], [], []
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return {"sent": sent, "received": received, "handoffs": handoffs}
+    with fh:
+        for line_num, raw in enumerate(fh, 1):
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or not isinstance(d.get("message"), dict):
+                continue
+            cont = d["message"].get("content")
+            if d.get("type") == "user":
+                texts = [cont] if isinstance(cont, str) else \
+                    [b.get("text") for b in cont or [] if isinstance(b, dict) and b.get("type") == "text"]
+                for t in texts:
+                    for m in _XSM_IN.finditer(str(t or "")):
+                        received.append({"from_session": m.group(1), "from_name": m.group(2), "line": line_num})
+            elif d.get("type") == "assistant" and isinstance(cont, list):
+                for b in cont:
+                    if not (isinstance(b, dict) and b.get("type") == "tool_use"):
+                        continue
+                    inp = b.get("input") or {}
+                    if b.get("name") == "SendMessage":
+                        sent.append({"to": str(inp.get("to") or ""), "line": line_num})
+                    for v in (inp.get("file_path"), inp.get("command")):
+                        handoffs += [h for h in _HANDOFF.findall(str(v or "")) if h not in handoffs]
+    return {"sent": sent, "received": received, "handoffs": handoffs}
+
+
 def _is_self(s):
     own = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
     return bool(own) and own in s.session_ids
@@ -1211,6 +1304,33 @@ def report(scans, args):
             out.append(f"  UNREAD BACKGROUND RESULTS: {len(unread)} — completion is not a read (obs 0214)")
             for u in unread[:5]:
                 out.append(f"    line {u['line']}: {u['id']} [{u['status']}]  {u['desc'] or 'background task'}")
+        own = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip() or next(iter(sorted(s.session_ids)), "")
+        peers = _peers(own, _sessions_dir())
+        xsm = _cross_session_messages(s.path)
+        if peers or xsm["sent"] or xsm["received"]:
+            # Precision: name only RELATED peers -- messaged with this session, or working inside a
+            # repo it touched. On a busy machine most live sessions are unrelated (43 measured).
+            rel, others = [], 0
+            for p in peers:
+                sent = sum(1 for m in xsm["sent"] if p["session_id"] in m["to"] or (p["name"] and m["to"] == p["name"]))
+                got = sum(1 for m in xsm["received"] if p["session_id"] in m["from_session"])
+                in_repo = any(p["cwd"] == r or p["cwd"].startswith(r.rstrip("/") + "/") for r in s.repos)
+                if sent or got or in_repo:
+                    rel.append(f"    {p['name'] or '?'} · {p['session_id'][:8]} · {p['cwd']} · {p['status']} · sent {sent} / received {got}")
+                else:
+                    others += 1
+            out.append(f"  PEERS (related live sessions; Deliver goes to these): {len(rel)}"
+                       + (f"  — {others} other live session(s) unrelated to this work" if others else ""))
+            out.extend(rel[:MAX_PER_SECTION])
+            known = {p["session_id"] for p in peers}
+            gone = sorted({m["from_name"] or m["from_session"] for m in xsm["received"]
+                           if not any(k in m["from_session"] for k in known)})
+            if gone:
+                out.append(f"    not live now (messaged this session earlier): {', '.join(gone[:8])}")
+        if xsm["handoffs"]:
+            out.append(f"  HANDOFF RECORDS NAMED: {len(xsm['handoffs'])} — walled parents and successors are found here")
+            for h in xsm["handoffs"][:5]:
+                out.append(f"    {h}")
         forks = _find_forks(s.path)
         if forks:
             out.append(f"  FORKS       {len(forks)} resumed fork(s) share this transcript's uuids — audit only the unique tail (obs 0183)")
@@ -2573,6 +2693,8 @@ def main(argv=None):
             "redaction": redaction_status(),
             "unread_background": _unread_background_results(s.path),
             "background": _background_tasks(s.path),
+            "peers": _peers(os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip(), _sessions_dir()),
+            "messages": _cross_session_messages(s.path),
             "forks": _find_forks(s.path),
         } for s in scans], indent=1))
         return 0

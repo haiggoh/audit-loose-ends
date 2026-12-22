@@ -2201,6 +2201,67 @@ def _mode_run(own_sid):
 check("MODE: keyword-wrap" in _mode_run("modesess-0001"), "self scan prints MODE: keyword-wrap")
 check("MODE: unknown" in _mode_run("someone-else"), "a different session prints MODE: unknown")
 
+# --- 0.18.0 Task 3: PEERS — live sessions from the registry, and messages exchanged ---
+# Measured 2026-12-22: the registry's procStart is UTC ("Tue Dec 22 12:13:55 2026") while
+# `ps -o lstart=` prints LOCAL time ("Tue Dec 22 13:13:55 2026") -- a string compare rejects every
+# live peer, so the fixture writes procStart exactly as the registry does: UTC.
+print("== 0.18.0 Task 3: PEERS ==")
+def _own_procstart_utc(pid=None):
+    import time as _time
+    lst = " ".join(subprocess.run(["ps", "-o", "lstart=", "-p", str(pid or os.getpid())],
+                                  capture_output=True, text=True).stdout.split())
+    epoch = _time.mktime(_time.strptime(lst, "%a %b %d %H:%M:%S %Y"))
+    return _time.strftime("%a %b %d %H:%M:%S %Y", _time.gmtime(epoch))
+
+
+def _reg(d, name, pid, proc, sid):
+    with open(os.path.join(d, f"{name}.json"), "w") as fh:
+        json.dump({"pid": pid, "sessionId": sid, "cwd": "/w/" + name, "name": name, "status": "idle",
+                   "procStart": proc, "kind": "interactive"}, fh)
+
+
+_peers_fn = getattr(A, "_peers", None)
+_msgs_fn = getattr(A, "_cross_session_messages", None)
+check(_peers_fn is not None and _msgs_fn is not None, "_peers and _cross_session_messages exist")
+_sd = tempfile.mkdtemp()
+_reg(_sd, "live-peer", os.getpid(), _own_procstart_utc(), "peer-live-0001")
+_reg(_sd, "dead-peer", 999999, "Mon Jan 01 00:00:00 2001", "peer-dead-0001")
+_reg(_sd, "recycled-pid", os.getpid(), "Mon Jan 01 00:00:00 2001", "peer-recy-0001")
+_reg(_sd, "myself", os.getpid(), _own_procstart_utc(), "selfsess-0001")
+_reg(_sd, "bystander", os.getppid(), _own_procstart_utc(os.getppid()), "peer-byst-0001")  # live, unrelated
+if _peers_fn:
+    names = sorted(p["name"] for p in _peers_fn("selfsess-0001", _sd))
+    eq(names, ["bystander", "live-peer"], "live peers only: dead pid, recycled pid and self are excluded")
+_mt = os.path.join(_sd, "t.jsonl")
+_write(_mt, [
+    {"type": "user", "sessionId": "selfsess-0001", "message": {"role": "user", "content":
+        '<cross-session-message from="uds:/tmp/x.sock" from-session="local_peer-live-0001" '
+        'from-name="live-peer">state moved</cross-session-message>'}},
+    {"type": "assistant", "sessionId": "selfsess-0001", "message": {"content": [
+        {"type": "tool_use", "id": "sm1", "name": "SendMessage",
+         "input": {"to": "local_peer-live-0001", "message": "ack"}}]}},
+    {"type": "assistant", "sessionId": "selfsess-0001", "message": {"content": [
+        {"type": "tool_use", "id": "rh1", "name": "Read",
+         "input": {"file_path": "/s/takeovers/tk-1/handoff.md"}}]}},
+])
+if _msgs_fn:
+    m = _msgs_fn(_mt)
+    eq((len(m["sent"]), len(m["received"])), (1, 1), "one message sent, one received")
+    eq(m["received"][0]["from_name"], "live-peer", "the sender's name is kept")
+_pr = subprocess.run([sys.executable, SCRIPT, _mt], capture_output=True, text=True, timeout=30,
+                     env=dict(os.environ, AUDIT_SESSIONS_DIR=_sd, CLAUDE_CODE_SESSION_ID="selfsess-0001"))
+check("PEERS" in _pr.stdout and "live-peer" in _pr.stdout and "dead-peer" not in _pr.stdout,
+      "the digest lists live peers", _pr.stdout[-600:])
+# precision (ruling 2026-12-22, 43 live sessions on the real machine): only RELATED peers are named --
+# messaged with this session, or working inside a repo it touched; the rest are a count.
+check("bystander" not in _pr.stdout and "1 other live session" in _pr.stdout,
+      "an unrelated live session is counted, not named", _pr.stdout[-600:])
+check("handoff.md" in _pr.stdout, "the digest names handoff records the session touched")
+_bad = subprocess.run([sys.executable, SCRIPT, _mt], capture_output=True, text=True, timeout=30,
+                      env=dict(os.environ, AUDIT_SESSIONS_DIR="/nonexistent-dir"))
+check(_bad.returncode == 2 and "AUDIT_SESSIONS_DIR" in _bad.stderr,
+      "a set-but-missing AUDIT_SESSIONS_DIR fails loudly", f"rc={_bad.returncode} {_bad.stderr[-200:]}")
+
 print()
 if _fail:
     print(f"FAILURES: {_fail}")
