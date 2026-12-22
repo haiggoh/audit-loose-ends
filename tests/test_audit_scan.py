@@ -1905,6 +1905,20 @@ def _bg_fixture():
               "content": "Command running in background with ID: tG. Output is being written to: "
                          "/tmp/x/tasks/tG.output. You will be notified when it completes."}]}}]
     recs += _bg_notice("tG", "completed") + _bg_read("/tmp/x/review.json")
+    # H (QC1 review): a cd path / input file in the launch command is not an output -- naming it
+    # later is not reading the result.
+    recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uH", "name": "Bash",
+              "input": {"command": "cd /w/proj && jq . /w/in.json > /tmp/x/h.txt", "description": "cd-path task",
+                        "run_in_background": True}}]}},
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "uH",
+              "content": "Command running in background with ID: tH. Output is being written to: "
+                         "/tmp/x/tasks/tH.output. You will be notified when it completes."}]}}]
+    recs += _bg_notice("tH", "completed")
+    recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uH2", "name": "Bash",
+              "input": {"command": "cd /w/proj && git status; cat /w/in.json"}}]}}]
+    # I (QC1 review): a tool_use whose input is not a dict must not crash the scan
+    recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uI", "name": "Bash",
+              "input": ["sleep 1"]}]}}]
     return recs
 
 
@@ -1912,7 +1926,8 @@ def test_obs0214_unread_background_results(tmp=None):
     d = tempfile.mkdtemp()
     path = _write(os.path.join(d, "bg.jsonl"), _bg_fixture())
     tasks = {t["id"]: t for t in A._background_tasks(path)}
-    assert sorted(tasks) == ["tA", "tB", "tC", "tD", "tE", "tF", "tG"], sorted(tasks)  # one per task despite 2 notices
+    assert sorted(tasks) == ["tA", "tB", "tC", "tD", "tE", "tF", "tG", "tH"], sorted(tasks)  # one per task despite 2 notices
+    assert not tasks["tH"]["read"], "a cd path or input file named later is not a read of the output"
     assert tasks["tF"]["status"] == "running" and tasks["tF"]["desc"] == "slow suite", tasks["tF"]
     assert tasks["tG"]["read"], "reading the launch command's redirect target is a read"
     assert tasks["tA"]["status"] == "completed" and tasks["tA"]["read"], tasks["tA"]
@@ -1921,7 +1936,7 @@ def test_obs0214_unread_background_results(tmp=None):
     assert tasks["tD"]["status"] == "running", "a QUOTED notice is not a completion"
     assert tasks["tE"]["status"] == "completed" and tasks["tE"]["read"], tasks["tE"]
     assert tasks["tC"]["desc"] == "no notice yet" and tasks["tA"]["output_file"] == "/tmp/x/tasks/tA.output"
-    assert [b["id"] for b in A._unread_background_results(path)] == ["tB"]
+    assert [b["id"] for b in A._unread_background_results(path)] == ["tB", "tH"]
     digest = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True,
                             timeout=30).stdout
     assert "STILL RUNNING" in digest and "no notice yet" in digest, digest[-800:]
@@ -2174,7 +2189,7 @@ _wm = getattr(A, "_wrap_mode", None)
 check(_wm is not None, "_wrap_mode exists")
 if _wm:
     for p in ("wrap", "Wrap.", "wrap up", "wrap it up!", "let's wrap", "ok, wrap",
-              "continue then wrap", "thanks, let's wrap it up"):
+              "continue then wrap", "thanks, let's wrap it up", "let\u2019s wrap"):
         eq(_wm([p], True)[0], "keyword-wrap", f"keyword wrap: {p!r}")
     for p in ("wrap this line in a div", "wrap the function in try/except", "/audit-loose-ends",
               "audit", "tidy up", "/audit-loose-ends:audit-loose-ends wrap",
@@ -2209,7 +2224,8 @@ print("== 0.18.0 Task 3: PEERS ==")
 def _own_procstart_utc(pid=None):
     import time as _time
     lst = " ".join(subprocess.run(["ps", "-o", "lstart=", "-p", str(pid or os.getpid())],
-                                  capture_output=True, text=True).stdout.split())
+                                  capture_output=True, text=True,
+                                  env=dict(os.environ, LC_ALL="C")).stdout.split())  # locale pin (see Task 3 locale test)
     epoch = _time.mktime(_time.strptime(lst, "%a %b %d %H:%M:%S %Y"))
     return _time.strftime("%a %b %d %H:%M:%S %Y", _time.gmtime(epoch))
 
@@ -2322,6 +2338,27 @@ _vd = run_audit([_write(os.path.join(tempfile.mkdtemp(), "v.jsonl"), _bg_launch(
 check("SESSION VERDICT (prefill): keep open" in _vd, "the digest prints the keep-open prefill", _vd[-500:])
 _vc = run_audit([_write(os.path.join(tempfile.mkdtemp(), "c.jsonl"), [_h_prompt("hi")])]).stdout
 check("SESSION VERDICT (prefill): close?" in _vc, "the digest prints the close? prefill", _vc[-500:])
+
+# --- locale pin (found 2026-12-22): `ps -o lstart=` obeys LC_TIME; a de_DE shell makes it print
+# "Di. 22 Dez. ..." which a C-locale strptime rejects, so _proc_alive rejected every live peer.
+# The scanner must pin LC_ALL=C on its ps call (the registry's procStart is English C-locale).
+print("== locale pin: peer liveness must not depend on the shell's locale ==")
+_loc_c = " ".join(subprocess.run(["ps", "-o", "lstart=", "-p", str(os.getpid())], capture_output=True,
+                                 text=True, env=dict(os.environ, LC_ALL="C")).stdout.split())
+_loc_de = " ".join(subprocess.run(["ps", "-o", "lstart=", "-p", str(os.getpid())], capture_output=True,
+                                  text=True, env=dict(os.environ, LC_ALL="de_DE.UTF-8")).stdout.split())
+if _loc_c and _loc_de != _loc_c:
+    _lsd = tempfile.mkdtemp()
+    _reg(_lsd, "loc-peer", os.getpid(), _own_procstart_utc(), "loc-peer-0001")
+    _lr = subprocess.run([sys.executable, SCRIPT, _write(os.path.join(tempfile.mkdtemp(), "loc.jsonl"),
+                          [_h_prompt("hi")])], capture_output=True, text=True, timeout=30,
+                         env=dict(os.environ, AUDIT_SESSIONS_DIR=_lsd, LC_ALL="de_DE.UTF-8",
+                                  CLAUDE_CODE_SESSION_ID="someone-else"))
+    check("1 other live session" in _lr.stdout,
+          "a live peer is still counted when the shell's locale is de_DE (liveness; an unrelated peer is counted, not named)",
+          f"rc={_lr.returncode} peers-lines={[ln for ln in _lr.stdout.splitlines() if 'PEER' in ln or 'live' in ln.lower()]!r} err={_lr.stderr[-200:]!r}")
+else:
+    print("  skip: de_DE.UTF-8 has no effect on ps lstart here")
 
 print()
 if _fail:

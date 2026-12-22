@@ -1168,7 +1168,8 @@ def _wrap_mode(prompts, is_self):
 # --- PEERS (0.18.0): who the Deliver block delivers to ----------------------------------------
 # Live = the registry's pid exists AND its start time matches (pids recycle). Measured 2026-12-22:
 # the registry writes procStart in UTC while `ps -o lstart=` prints LOCAL time, so the two are
-# compared as instants, never as strings.
+# compared as instants, never as strings. ps also obeys LC_TIME (a de_DE shell prints
+# "Di. 22 Dez. ..."), so the ps call pins LC_ALL=C — the registry's English convention.
 _XSM_IN = re.compile(r'<cross-session-message\b[^>]*?from-session="([^"]*)"[^>]*?from-name="([^"]*)"')
 _HANDOFF = re.compile(r"(/[^\s'\";|&<>()]*handoff[^/\s'\";|&<>()]*\.md)")
 
@@ -1190,7 +1191,7 @@ def _proc_alive(pid, proc_start_utc):
         return False
     try:
         lst = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True,
-                             text=True, timeout=5).stdout
+                             text=True, timeout=5, env=dict(os.environ, LC_ALL="C")).stdout
         local = time.mktime(time.strptime(" ".join(lst.split()), "%a %b %d %H:%M:%S %Y"))
         reg = calendar.timegm(time.strptime(" ".join(str(proc_start_utc).split()), "%a %b %d %H:%M:%S %Y"))
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -1247,7 +1248,7 @@ def _cross_session_messages(path):
                 for b in cont:
                     if not (isinstance(b, dict) and b.get("type") == "tool_use"):
                         continue
-                    inp = b.get("input") or {}
+                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                     if b.get("name") == "SendMessage":
                         sent.append({"to": str(inp.get("to") or ""), "line": line_num})
                     for v in (inp.get("file_path"), inp.get("command")):
@@ -1327,6 +1328,9 @@ def report(scans, args):
                            if not any(k in m["from_session"] for k in known)})
             if gone:
                 out.append(f"    not live now (messaged this session earlier): {', '.join(gone[:8])}")
+        verdict, why = _verdict_prefill(bg)
+        out.append(f"  SESSION VERDICT (prefill): {verdict} — "
+                   + ("; ".join(why) if why else "no running or unread background work; Open and Deliver still need judgement"))
         if xsm["handoffs"]:
             out.append(f"  HANDOFF RECORDS NAMED: {len(xsm['handoffs'])} — walled parents and successors are found here")
             for h in xsm["handoffs"][:5]:
@@ -2342,7 +2346,7 @@ def _lesson_write_info(lines, wline):
 _BG_LAUNCH = re.compile(r"(?:Command running in background with ID: (\S+?)\.(?:\s|$)"
                         r"|moved to the background \(ID: (\S+?)\))")
 # Paths the launch command itself writes (redirect targets): reading one of those is reading the result.
-_BG_ARTIFACT = re.compile(r"(?:^|[\s=>'\"])(/[^\s'\";|&<>()]+)")
+_BG_ARTIFACT = re.compile(r"(?:>{1,2}|\b[A-Za-z_]\w*=)\s*[\'\"]?(/[^\s\'\";|&<>()]+)")  # redirect targets, VAR=/path
 _BG_OUT = re.compile(r"Output is being written to: (\S+?)\.?(?:\s|$)")
 _BG_NOTICE_ID = re.compile(r"<task-id>(.+?)</task-id>")
 _BG_NOTICE_STATUS = re.compile(r"<status>(.+?)</status>")
@@ -2397,7 +2401,8 @@ def _background_tasks(path):
             if not isinstance(b, dict):
                 continue
             if b.get("type") == "tool_use":
-                name, inp = b.get("name") or "", b.get("input") or {}
+                name = b.get("name") or ""
+                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                 if name == "Bash":
                     uses[str(b.get("id") or "")] = (str(inp.get("description") or "")[:80],
                                                     str(inp.get("command") or ""))
@@ -2418,11 +2423,24 @@ def _background_tasks(path):
                                   "output_file": mo.group(1) if mo else "",
                                   "status": "running", "read": False,
                                   "_artifacts": [a for a in _BG_ARTIFACT.findall(command)
-                                                 if "/" in a[1:] and not a.startswith(("/dev/", "/usr/", "/bin/", "/opt/"))]}
+                                                 if not a.startswith("/dev/")]}
     for t in tasks.values():
         names = [t["id"]] + [x for x in [t["output_file"]] + t.pop("_artifacts") if x]
         t["read"] = any(ln > t["line"] and any(n in ref for n in names) for ln, ref in reads)
     return list(tasks.values())
+
+
+def _verdict_prefill(bg):
+    """("keep open", reasons) when background work is still running or finished-but-unread; else
+    ("close?", []) -- the facts the scanner can see. Open items and Deliver stay judgement."""
+    running = [t for t in bg if t.get("status") == "running"]
+    unread = [t for t in bg if t.get("status") != "running" and not t.get("read")]
+    why = []
+    if running:
+        why.append(f"{len(running)} background task(s) without completion notice")
+    if unread:
+        why.append(f"{len(unread)} finished background result(s) unread")
+    return ("keep open", why) if why else ("close?", [])
 
 
 def _unread_background_results(path):
@@ -2556,7 +2574,8 @@ def _prior_harvest_listed(path, last_prompt_line):
                 if not isinstance(b, dict):
                     continue
                 if b.get("type") == "tool_use" and b.get("name") == "Bash" and line_num < last_prompt_line:
-                    cmd = str((b.get("input") or {}).get("command") or "")
+                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                    cmd = str(inp.get("command") or "")
                     if "audit-scan" in cmd and "--lessons" in cmd:
                         runs[str(b.get("id") or "")] = line_num
                 elif b.get("type") == "tool_result" and str(b.get("tool_use_id") or "") in runs:
@@ -2770,6 +2789,7 @@ def main(argv=None):
             "redaction": redaction_status(),
             "unread_background": _unread_background_results(s.path),
             "background": _background_tasks(s.path),
+            "verdict_prefill": _verdict_prefill(_background_tasks(s.path))[0],
             "peers": _peers(os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip(), _sessions_dir()),
             "messages": _cross_session_messages(s.path),
             "forks": _find_forks(s.path),
