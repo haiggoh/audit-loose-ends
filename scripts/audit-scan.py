@@ -1142,6 +1142,31 @@ def _followup_store():
                                      "waypoints.md")
 
 
+# --- the wrap MODE verdict (0.18.0) -----------------------------------------------------------
+# A keyword wrap ("wrap", "ok, wrap", "let's wrap it up") is the full close-out; anything else is an
+# explicit audit. The skill reads this line instead of carrying the rule. The keyword must CLOSE a
+# short prompt — "wrap this line in a div" is the ordinary verb — and an explicit
+# /audit-loose-ends invocation always means audit (user spec: only the keyword harvests by default).
+_WRAP_KEYWORD = re.compile(r"(?:^|[\s,;.!])(?:let'?s\s+)?wrap(?:\s+it)?(?:\s+up)?\s*[.!]*\s*$", re.I)
+
+
+def _wrap_mode(prompts, is_self):
+    """(mode, deciding prompt): mode is keyword-wrap | audit | unknown (another session's prompt)."""
+    if not is_self:
+        return "unknown", ""
+    if not prompts:
+        return "audit", ""
+    p = prompts[-1].strip()
+    if "/audit-loose-ends" in p or len(p) > 80 or not _WRAP_KEYWORD.search(p):
+        return "audit", p[:80]
+    return "keyword-wrap", p[:80]
+
+
+def _is_self(s):
+    own = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    return bool(own) and own in s.session_ids
+
+
 def report(scans, args):
     out = []
     total_raw = sum(s.bytes for s in scans)
@@ -1163,6 +1188,11 @@ def report(scans, args):
             out.append(f"  cc version  {', '.join(sorted(s.versions))}")
         if s.repos:
             out.append(f"  repos       {'; '.join(sorted(s.repos))}")
+        mode, mode_prompt = _wrap_mode(s.prompts, _is_self(s))
+        if mode == "unknown":
+            out.append("  MODE: unknown (scanned session is not this one — the auditing session decides)")
+        else:
+            out.append(f"  MODE: {mode}  (last prompt: {redact(mode_prompt)!r})")
         store, store_ref = _followup_store()
         if store:
             out.append(f"  follow-up store: {store} — commands in {store_ref}")
@@ -2469,6 +2499,7 @@ def main(argv=None):
             # class of wrong answer the printed verdict exists to prevent.
             "followup_store": (_followup_store()[0] or "none"),
             "followup_store_ref": _followup_store()[1],
+            "mode": _wrap_mode(s.prompts, _is_self(s))[0],
             "transcript": s.path, "bytes": s.bytes, "records": s.lines,
             "unparseable": s.bad_lines, "unusable": s.odd_records,
             "session_ids": sorted(s.session_ids), "first": s.first_ts, "last": s.last_ts,

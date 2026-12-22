@@ -2105,6 +2105,39 @@ for _fn in (test_followup_store_verdict_none_when_absent,
         _fail += 1
         print("  FAIL:", _fn.__name__, e)
 
+# --- 0.18.0 Task 1: the MODE line decides keyword wrap vs audit (the skill reads it) ---
+print("== 0.18.0 Task 1: MODE line ==")
+_wm = getattr(A, "_wrap_mode", None)
+check(_wm is not None, "_wrap_mode exists")
+if _wm:
+    for p in ("wrap", "Wrap.", "wrap up", "wrap it up!", "let's wrap", "ok, wrap",
+              "continue then wrap", "thanks, let's wrap it up"):
+        eq(_wm([p], True)[0], "keyword-wrap", f"keyword wrap: {p!r}")
+    for p in ("wrap this line in a div", "wrap the function in try/except", "/audit-loose-ends",
+              "audit", "tidy up", "/audit-loose-ends:audit-loose-ends wrap",
+              "x" * 396 + " wrap"):
+        eq(_wm([p], True)[0], "audit", f"not a keyword wrap: {p[:40]!r}")
+    eq(_wm(["wrap"], False)[0], "unknown", "another session's prompt decides nothing")
+    eq(_wm([], True), ("audit", ""), "no prompt -> audit")
+    eq(_wm(["fix the bug", "wrap"], True)[0], "keyword-wrap", "the LAST prompt decides")
+
+
+def _mode_run(own_sid):
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+        fh.write(json.dumps({"type": "last-prompt", "timestamp": "2026-12-22T10:00:00Z",
+                             "sessionId": "modesess-0001", "lastPrompt": "wrap"}) + "\n")
+        path = fh.name
+    try:
+        env = dict(os.environ, CLAUDE_CODE_SESSION_ID=own_sid)
+        return subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True,
+                              timeout=30, env=env).stdout
+    finally:
+        os.unlink(path)
+
+
+check("MODE: keyword-wrap" in _mode_run("modesess-0001"), "self scan prints MODE: keyword-wrap")
+check("MODE: unknown" in _mode_run("someone-else"), "a different session prints MODE: unknown")
+
 print()
 if _fail:
     print(f"FAILURES: {_fail}")
