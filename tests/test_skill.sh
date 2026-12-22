@@ -86,7 +86,8 @@ has "R3 ...or a wait verdict"                     'worth waiting'
 has "I2/R10 unsure ownership stays Open"          'Unsure → keep it in Open'
 has "R4 never generic backlog"                    'never generic backlog'
 has "I1 all-clear may carry a next-session line"  'optional next-session line'
-has "I3 an unread background result counts"      'never read'
+# 0.18.0: the unread-result rule moved into the scanner; the prose must read its line.
+has "I3 an unread background result counts"      'UNREAD BACKGROUND RESULTS'
 has "R4 follow-ups must continue this work"       'natural continuation'
 has "R5 the questions are not printed"            'never print the questions'
 has "R6 exact all-clear, first form"              'No loose ends remain open from this session.'
@@ -179,5 +180,15 @@ has "auto-finish skips parked/deferred items"       'not parked or deferred by t
 has "all-clear requires a close verdict"            'the verdict is **close**'
 has "walled parents are found via lineage records"  'lineage record'
 has "description summary names wrap up too"         '("wrap", "wrap up", "wrap it up", "let'"'"'s wrap") runs the full close-out'
+
+# --- 0.18.0: the deterministic wrap rules are computed by the scanner; the prose reads its lines ---
+# Each pointer below replaces a prose rule the scanner now enforces (Task 6 deletion review maps
+# every removed sentence to the line that carries it). The judgement halves stay pinned above.
+has "mode decision reads the scanner's MODE line"    'MODE line'
+has "deliver reads the PEERS line for the audience"  'PEERS'
+has "still-running reads the scanner's line"         'STILL RUNNING'
+has "unread results read the UNREAD line"            'UNREAD BACKGROUND RESULTS'
+has "verdict reads the prefill line"                 'SESSION VERDICT (prefill)'
+grep -qF 'seen by harvest' "$HARVEST"; check $? "harvest reads the scanner's re-detection marks"
 
 if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILURES"; exit 1; fi
