@@ -2307,6 +2307,22 @@ check("1 already seen by an earlier harvest" in _hr.stdout, "the summary names h
 _hr2 = run_audit([_write(os.path.join(tempfile.mkdtemp(), "h2.jsonl"), _hrecs[5:]), "--lessons"])
 check("seen by harvest" not in _hr2.stdout, "the current wrap's own --lessons run is not an earlier harvest")
 
+# --- 0.18.0 Task 5: SESSION VERDICT prefill from background state ---
+print("== 0.18.0 Task 5: verdict prefill ==")
+_vp = getattr(A, "_verdict_prefill", None)
+check(_vp is not None, "_verdict_prefill exists")
+if _vp:
+    v, why = _vp([{"id": "t1", "status": "running", "read": False, "desc": "x"}])
+    check(v == "keep open" and any("without completion notice" in w for w in why), "a running task keeps it open", why)
+    v, why = _vp([{"id": "t2", "status": "completed", "read": False, "desc": "x"}])
+    check(v == "keep open" and any("unread" in w for w in why), "an unread result keeps it open", why)
+    eq(_vp([{"id": "t3", "status": "completed", "read": True, "desc": "x"}]), ("close?", []),
+       "nothing running or unread -> close? (judgement still owed)")
+_vd = run_audit([_write(os.path.join(tempfile.mkdtemp(), "v.jsonl"), _bg_launch("uV", "tV", "still going"))]).stdout
+check("SESSION VERDICT (prefill): keep open" in _vd, "the digest prints the keep-open prefill", _vd[-500:])
+_vc = run_audit([_write(os.path.join(tempfile.mkdtemp(), "c.jsonl"), [_h_prompt("hi")])]).stdout
+check("SESSION VERDICT (prefill): close?" in _vc, "the digest prints the close? prefill", _vc[-500:])
+
 print()
 if _fail:
     print(f"FAILURES: {_fail}")
