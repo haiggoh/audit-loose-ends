@@ -1916,6 +1916,19 @@ def _bg_fixture():
     recs += _bg_notice("tH", "completed")
     recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uH2", "name": "Bash",
               "input": {"command": "cd /w/proj && git status; cat /w/in.json"}}]}}]
+    # J/K/L (QC1 BUG1, fixed pre-ship 2026-12-23): launch text QUOTED in ordinary output is data, not
+    # a launch. J = QC1's grep of a transcript; K = an auto-move sentence not at a line start; L = a
+    # cat whose output STARTS with explicit-launch text but whose tool_use set no run_in_background.
+    for uid, tid, out in (("uJ", "tJ", "/h/p/s.jsonl:41:Command running in background with ID: tJ. "
+                                         "Output is being written to: /tmp/tJ.output."),
+                          ("uK", "tK", "log: Command did not complete within its 120s timeout and was "
+                                         "moved to the background (ID: tK). Output is being written to: /tmp/tK.output."),
+                          ("uL", "tL", "Command running in background with ID: tL. Output is being "
+                                         "written to: /tmp/tL.output.")):
+        recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": uid, "name": "Bash",
+                  "input": {"command": "grep -rn launch ~/.claude/projects", "description": "quoted " + tid}}]}},
+                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": uid,
+                  "content": out}]}}]
     # I (QC1 review): a tool_use whose input is not a dict must not crash the scan
     recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uI", "name": "Bash",
               "input": ["sleep 1"]}]}}]
@@ -2192,6 +2205,7 @@ if _wm:
               "continue then wrap", "thanks, let's wrap it up", "let\u2019s wrap"):
         eq(_wm([p], True)[0], "keyword-wrap", f"keyword wrap: {p!r}")
     for p in ("wrap this line in a div", "wrap the function in try/except", "/audit-loose-ends",
+              "wrap it", "ok, wrap it",  # QC1 BUG6: "wrap it" is the ordinary verb; only "wrap it up" closes
               "audit", "tidy up", "/audit-loose-ends:audit-loose-ends wrap",
               "x" * 396 + " wrap"):
         eq(_wm([p], True)[0], "audit", f"not a keyword wrap: {p[:40]!r}")
