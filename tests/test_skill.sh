@@ -213,6 +213,7 @@ whas "the three are named even when empty"       'with `none` when empty'
 whas "recommends keep going while any remain"    'recommend **keep going**'
 whas "closing out needs the user"                'Explicit close-out'
 whas "harvest runs on every wrap"                'Run **harvest-lessons** on every candidate'
+if grep -qF 'AUDIT_HARVEST' "$WRAP"; then check 1 "wrap: names no control nothing reads (AUDIT_HARVEST)"; else check 0 "wrap: names no control nothing reads (AUDIT_HARVEST)"; fi
 whas "runs the full audit procedure"             'Run the **audit-loose-ends** procedure in full'
 if grep -qF '⚡' "$WRAP" && ! grep -qF 'never ⚡️' "$WRAP"; then check 1 "wrap: never brands with ⚡️"; else check 0 "wrap: never brands with ⚡️"; fi
 has "audit skill points keyword wraps to the wrap skill" 'belongs to the **wrap** skill'

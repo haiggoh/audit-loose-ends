@@ -1245,7 +1245,8 @@ def _cross_session_messages(path):
             cont = d["message"].get("content")
             if d.get("type") == "user":
                 texts = [cont] if isinstance(cont, str) else \
-                    [b.get("text") for b in cont or [] if isinstance(b, dict) and b.get("type") == "text"]
+                    [b.get("text") for b in (cont if isinstance(cont, list) else [])   # review M1: odd content
+                     if isinstance(b, dict) and b.get("type") == "text"]
                 for t in texts:
                     for m in _XSM_IN.finditer(str(t or "")):
                         fs, fn = (m.group(1), m.group(2)) if m.group(1) is not None else (m.group(4), m.group(3))
@@ -1304,7 +1305,7 @@ def report(scans, args):
         running = [t for t in bg if t["status"] == "running"]
         unread = [t for t in bg if t["status"] != "running" and not t["read"]]
         if running:
-            out.append(f"  STILL RUNNING (no completion notice): {len(running)} — wait for it or say it is safe to close")
+            out.append(f"  STILL RUNNING (no completion notice): {len(running)} — wait for it, or ask the user whether it is safe to close")
             for u in running[:5]:
                 out.append(f"    line {u['line']}: {u['id']}  {u['desc'] or 'background task'}")
         if unread:
@@ -2354,7 +2355,18 @@ _BG_EXPLICIT = re.compile(r"\s*Command running in background with ID: (\S+?)\.(?
 _BG_MOVED = re.compile(r"^Command did not complete within its \d+s timeout and was moved to the "
                        r"background \(ID: (\S+?)\)", re.M)
 # Paths the launch command itself writes (redirect targets): reading one of those is reading the result.
-_BG_ARTIFACT = re.compile(r"(?:>{1,2}|\b[A-Za-z_]\w*=)\s*[\'\"]?(/[^\s\'\";|&<>()]+)")  # redirect targets, VAR=/path
+# A VAR=/path counts only when $VAR is itself a redirect target (L=/x.log; cmd > "$L") -- TMPDIR=/tmp
+# is not an output, and a later `ls /tmp/...` must not read as a read (pre-ship review H1).
+_BG_ARTIFACT = re.compile(r">{1,2}\s*[\'\"]?(/[^\s\'\";|&<>()]+)")
+_BG_ASSIGN = re.compile(r"\b([A-Za-z_]\w*)=[\'\"]?(/[^\s\'\";|&<>()]+)")
+
+
+def _bg_artifacts(command):
+    """Output paths a launch command writes: literal redirect targets plus VAR=/path for a redirected $VAR."""
+    out = _BG_ARTIFACT.findall(command)
+    out += [p for v, p in _BG_ASSIGN.findall(command)
+            if re.search(r">{1,2}\s*[\'\"]?\$\{?" + re.escape(v) + r"\b", command)]
+    return [a for a in out if not a.startswith("/dev/")]
 _BG_OUT = re.compile(r"Output is being written to: (\S+?)\.?(?:\s|$)")
 _BG_NOTICE_ID = re.compile(r"<task-id>(.+?)</task-id>")
 _BG_NOTICE_STATUS = re.compile(r"<status>(.+?)</status>")
@@ -2424,15 +2436,22 @@ def _background_tasks(path):
                 if isinstance(text, list):
                     text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
                 desc, command, flagged = uses[str(b.get("tool_use_id") or "")]
-                m = (_BG_EXPLICIT.match if flagged else _BG_MOVED.search)(str(text or ""))
-                tid = m.group(1) if m else None
+                tur = d.get("toolUseResult")
+                if isinstance(tur, dict):
+                    # the harness's own record of a launch (measured 2026-12-23, both shapes): it
+                    # decides, so launch text echoed by any command is never a launch (review M2)
+                    tid = str(tur.get("backgroundTaskId") or "") or None
+                    out_path = str(tur.get("backgroundOutputPath") or "")
+                else:   # older transcripts: fall back to the two measured text shapes
+                    m = (_BG_EXPLICIT.match if flagged else _BG_MOVED.search)(str(text or ""))
+                    tid = m.group(1) if m else None
+                    out_path = ""
                 if tid and tid not in tasks:
                     mo = _BG_OUT.search(str(text))
                     tasks[tid] = {"id": tid, "line": line_num, "desc": desc,
-                                  "output_file": mo.group(1) if mo else "",
+                                  "output_file": out_path or (mo.group(1) if mo else ""),
                                   "status": "running", "read": False,
-                                  "_artifacts": [a for a in _BG_ARTIFACT.findall(command)
-                                                 if not a.startswith("/dev/")]}
+                                  "_artifacts": _bg_artifacts(command)}
     for t in tasks.values():
         names = [t["id"]] + [x for x in [t["output_file"]] + t.pop("_artifacts") if x]
         t["read"] = any(ln > t["line"] and any(n in ref for n in names) for ln, ref in reads)

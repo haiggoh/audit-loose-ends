@@ -20,6 +20,9 @@
   per-user CLAUDE.md carve-out ("wrap is not a stand-down") unnecessary.
 - **SESSION VERDICT (prefill)** wording: `keep open` → `keep going`, `close?` → `it's a wrap?` —
   a recommendation the user decides on. The audit skill's verdict prose follows.
+- `STILL RUNNING` now says "wait for it, or ask the user whether it is safe to close" (was "say it
+  is safe to close"), and the wrap skill no longer names an `AUDIT_HARVEST=0` switch that nothing
+  reads — "no harvest" from the user is the only opt-out (pre-ship review L8, L6).
 - The audit-loose-ends description hands the wrap keywords to the wrap skill; the nudge, the
   manual-install template and the README say the same.
 
@@ -70,6 +73,14 @@
   whose result STARTS with the launch line, or the harness's auto-move sentence at a line start.
 - **"wrap it" (QC1 BUG6).** A bare "wrap it" no longer reads as a keyword wrap; "wrap it up" still does.
 - Verified fixed already: the `ps lstart` German-locale parse (suite green under `de_DE.UTF-8`).
+- **Launches come from the harness's own record (review M2).** When a result carries a
+  `toolUseResult` dict, its `backgroundTaskId` decides — measured on both launch shapes — so launch
+  text echoed raw by any command (`jq -r`, a pasted log) is never a launch. The text shapes stay as
+  the fallback for older transcripts.
+- **`VAR=/path` is an output only when `$VAR` is redirected to (review H1).** `TMPDIR=/tmp ./build`
+  no longer makes a later `ls /tmp/...` count as reading the task's result.
+- **One malformed record no longer kills the scan (review M1):** a user record whose `content` is
+  neither a string nor a list crashed `_cross_session_messages`.
 
 ### Receipts
 - Full suite 432/432 (`tests/test_audit_scan.py`, `test_portable.py`, the shell suites);

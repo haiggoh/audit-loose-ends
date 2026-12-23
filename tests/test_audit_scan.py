@@ -1929,6 +1929,32 @@ def _bg_fixture():
                   "input": {"command": "grep -rn launch ~/.claude/projects", "description": "quoted " + tid}}]}},
                  {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": uid,
                   "content": out}]}}]
+    # M/N (pre-ship review M2): the harness records a launch in toolUseResult.backgroundTaskId
+    # (measured 2026-12-23 on both shapes) -- when the record carries a toolUseResult dict, that field
+    # decides. M = a raw echo putting the auto-move sentence at a line start (no id: not a launch);
+    # N = an id with no recognisable text (a launch).
+    recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uM", "name": "Bash",
+              "input": {"command": "jq -r .content other.jsonl", "description": "echo M"}}]}},
+             {"type": "user", "toolUseResult": {"stdout": "x", "interrupted": False},
+              "message": {"content": [{"type": "tool_result", "tool_use_id": "uM",
+              "content": "partial\nCommand did not complete within its 120s timeout and was moved to the "
+                         "background (ID: tM). Output is being written to: /tmp/tM.output."}]}},
+             {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uN", "name": "Bash",
+              "input": {"command": "make", "description": "id-only N"}}]}},
+             {"type": "user", "toolUseResult": {"backgroundTaskId": "tN", "backgroundOutputPath": "/tmp/tN.output"},
+              "message": {"content": [{"type": "tool_result", "tool_use_id": "uN", "content": "moved"}]}}]
+    # V/W (pre-ship review H1): a VAR=/path assignment is an output only when $VAR is a redirect
+    # target. V = TMPDIR=/tmp (a later `ls /tmp/...` is NOT a read); W = L=/p; cmd > "$L" (it is).
+    for uid, tid, cmd, later in (("uV", "tV", "TMPDIR=/tmp ./build.sh", "ls /tmp/x/tasks"),
+                                 ("uW", "tW", 'L=/tmp/x/w.log; run > "$L" 2>&1', "tail /tmp/x/w.log")):
+        recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": uid, "name": "Bash",
+                  "input": {"command": cmd, "description": "assign " + tid, "run_in_background": True}}]}},
+                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": uid,
+                  "content": f"Command running in background with ID: {tid}. Output is being written to: "
+                             f"/tmp/x/tasks/{tid}.output."}]}}]
+        recs += _bg_notice(tid, "completed")
+        recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": uid + "r", "name": "Bash",
+                  "input": {"command": later}}]}}]
     # I (QC1 review): a tool_use whose input is not a dict must not crash the scan
     recs += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "uI", "name": "Bash",
               "input": ["sleep 1"]}]}}]
@@ -1939,7 +1965,9 @@ def test_obs0214_unread_background_results(tmp=None):
     d = tempfile.mkdtemp()
     path = _write(os.path.join(d, "bg.jsonl"), _bg_fixture())
     tasks = {t["id"]: t for t in A._background_tasks(path)}
-    assert sorted(tasks) == ["tA", "tB", "tC", "tD", "tE", "tF", "tG", "tH"], sorted(tasks)  # one per task despite 2 notices
+    assert sorted(tasks) == ["tA", "tB", "tC", "tD", "tE", "tF", "tG", "tH", "tN", "tV", "tW"], sorted(tasks)  # one per task despite 2 notices
+    assert not tasks["tV"]["read"] and tasks["tW"]["read"], (tasks["tV"], tasks["tW"])
+    assert tasks["tN"]["output_file"] == "/tmp/tN.output", tasks["tN"]
     assert not tasks["tH"]["read"], "a cd path or input file named later is not a read of the output"
     assert tasks["tF"]["status"] == "running" and tasks["tF"]["desc"] == "slow suite", tasks["tF"]
     assert tasks["tG"]["read"], "reading the launch command's redirect target is a read"
@@ -1949,7 +1977,11 @@ def test_obs0214_unread_background_results(tmp=None):
     assert tasks["tD"]["status"] == "running", "a QUOTED notice is not a completion"
     assert tasks["tE"]["status"] == "completed" and tasks["tE"]["read"], tasks["tE"]
     assert tasks["tC"]["desc"] == "no notice yet" and tasks["tA"]["output_file"] == "/tmp/x/tasks/tA.output"
-    assert [b["id"] for b in A._unread_background_results(path)] == ["tB", "tH"]
+    assert [b["id"] for b in A._unread_background_results(path)] == ["tB", "tH", "tV"]
+    # pre-ship review M1: one record whose content is not a list or string must not kill the scan
+    odd = _write(os.path.join(d, "odd.jsonl"), [{"type": "user", "sessionId": "odd-1", "message": {"content": 7}}])
+    r = subprocess.run([sys.executable, SCRIPT, odd], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stderr[-400:]
     digest = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True,
                             timeout=30).stdout
     assert "STILL RUNNING" in digest and "no notice yet" in digest, digest[-800:]
@@ -2351,6 +2383,8 @@ if _vp:
        "nothing running or unread -> it's a wrap? (a question; judgement still owed)")
 _vd = run_audit([_write(os.path.join(tempfile.mkdtemp(), "v.jsonl"), _bg_launch("uV", "tV", "still going"))]).stdout
 check("SESSION VERDICT (prefill): keep going" in _vd, "the digest prints the keep-going prefill", _vd[-500:])
+check("ask the user whether it is safe to close" in _vd and "say it is safe to close" not in _vd,
+      "STILL RUNNING leaves closing to the user (0.19 review L8)", _vd[-500:])
 _vc = run_audit([_write(os.path.join(tempfile.mkdtemp(), "c.jsonl"), [_h_prompt("hi")])]).stdout
 check("SESSION VERDICT (prefill): it's a wrap?" in _vc, "the digest prints the it's-a-wrap? prefill", _vc[-500:])
 

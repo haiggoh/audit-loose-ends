@@ -28,8 +28,8 @@ A peer waiting on this session's work is the strongest reason to keep going.
 2. Run the **audit-loose-ends** procedure in full (load that skill): Step 0 scan — its MODE line
    reads `keyword-wrap` — Steps 1–8, and Finishing an item.
 3. Run **harvest-lessons** on every candidate — always, without offering: no category question,
-   nothing dropped to a cap, cost stated. A zero still gets `--self-test`. Only a stated "no
-   harvest" (or `AUDIT_HARVEST=0`) skips it.
+   nothing dropped to a cap, cost stated. A zero still gets `--self-test`. Only the user saying
+   "no harvest" skips it.
 4. Write audit-loose-ends' **Closing report** with the keyword-wrap defaults: finish now what this
    session can within its existing authorization, record the rest durably in its home, deliver
    to peers and walled parents now, record each next-session suggestion.
