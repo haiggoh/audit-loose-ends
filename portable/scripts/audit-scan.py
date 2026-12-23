@@ -1150,7 +1150,7 @@ def _followup_store():
 # explicit audit. The skill reads this line instead of carrying the rule. The keyword must CLOSE a
 # short prompt — "wrap this line in a div" is the ordinary verb — and an explicit
 # /audit-loose-ends invocation always means audit (user spec: only the keyword harvests by default).
-_WRAP_KEYWORD = re.compile(r"(?:^|[\s,;.!])(?:let'?s\s+)?wrap(?:\s+it)?(?:\s+up)?\s*[.!]*\s*$", re.I)
+_WRAP_KEYWORD = re.compile(r"(?:^|[\s,;.!])(?:let'?s\s+)?wrap(?:\s+it\s+up|\s+up)?\s*[.!]*\s*$", re.I)  # "wrap it" alone is the verb (QC1 BUG6)
 # 0.19.0: the wrap skill's own slash forms (/wrap, /audit-loose-ends:wrap) are a keyword wrap too.
 _WRAP_SLASH = re.compile(r"^/(?:audit-loose-ends:)?wrap(?:\s|$)", re.I)
 
@@ -2347,10 +2347,12 @@ def _lesson_write_info(lines, wline):
     return None
 
 
-# Two measured launch texts: an explicit run_in_background call, and a foreground call the harness
-# auto-moved to the background at its 120 s timeout (no flag on the tool_use).
-_BG_LAUNCH = re.compile(r"(?:Command running in background with ID: (\S+?)\.(?:\s|$)"
-                        r"|moved to the background \(ID: (\S+?)\))")
+# Two measured launch texts: an explicit run_in_background call (the result STARTS with it), and a
+# foreground call the harness auto-moved at its timeout (no flag; the sentence starts its own line
+# AFTER the partial output, measured 2026-12-23). Anything else is launch text quoted as data (QC1 BUG1).
+_BG_EXPLICIT = re.compile(r"\s*Command running in background with ID: (\S+?)\.(?:\s|$)")
+_BG_MOVED = re.compile(r"^Command did not complete within its \d+s timeout and was moved to the "
+                       r"background \(ID: (\S+?)\)", re.M)
 # Paths the launch command itself writes (redirect targets): reading one of those is reading the result.
 _BG_ARTIFACT = re.compile(r"(?:>{1,2}|\b[A-Za-z_]\w*=)\s*[\'\"]?(/[^\s\'\";|&<>()]+)")  # redirect targets, VAR=/path
 _BG_OUT = re.compile(r"Output is being written to: (\S+?)\.?(?:\s|$)")
@@ -2411,7 +2413,8 @@ def _background_tasks(path):
                 inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                 if name == "Bash":
                     uses[str(b.get("id") or "")] = (str(inp.get("description") or "")[:80],
-                                                    str(inp.get("command") or ""))
+                                                    str(inp.get("command") or ""),
+                                                    bool(inp.get("run_in_background")))
                 if name == "Read":
                     reads.append((line_num, str(inp.get("file_path") or "")))
                 elif name == "Bash":
@@ -2420,11 +2423,11 @@ def _background_tasks(path):
                 text = b.get("content")
                 if isinstance(text, list):
                     text = " ".join(str(x.get("text") or "") for x in text if isinstance(x, dict))
-                m = _BG_LAUNCH.search(str(text or ""))
-                tid = (m.group(1) or m.group(2)) if m else None
+                desc, command, flagged = uses[str(b.get("tool_use_id") or "")]
+                m = (_BG_EXPLICIT.match if flagged else _BG_MOVED.search)(str(text or ""))
+                tid = m.group(1) if m else None
                 if tid and tid not in tasks:
                     mo = _BG_OUT.search(str(text))
-                    desc, command = uses[str(b.get("tool_use_id") or "")]
                     tasks[tid] = {"id": tid, "line": line_num, "desc": desc,
                                   "output_file": mo.group(1) if mo else "",
                                   "status": "running", "read": False,

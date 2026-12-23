@@ -63,6 +63,14 @@
   audit 1949 → 2024, harvest 1199 → 1221 — growth is three NEW rules (unknown-MODE neutrality,
   scanner-blind surfaces, prefill confirm-or-override) plus pointer syntax.
 
+### Fixed before release — pre-ship adversarial check (2026-12-23)
+- **Phantom STILL RUNNING (QC1 BUG1).** A Bash result that merely QUOTED launch text (a grep of a
+  transcript) registered a background task that never cleared, so the verdict prefill said keep
+  open. A launch now counts only in its two measured shapes: an explicit `run_in_background` call
+  whose result STARTS with the launch line, or the harness's auto-move sentence at a line start.
+- **"wrap it" (QC1 BUG6).** A bare "wrap it" no longer reads as a keyword wrap; "wrap it up" still does.
+- Verified fixed already: the `ps lstart` German-locale parse (suite green under `de_DE.UTF-8`).
+
 ### Receipts
 - Full suite 432/432 (`tests/test_audit_scan.py`, `test_portable.py`, the shell suites);
   `--self-test` green across all seven lesson classes.
