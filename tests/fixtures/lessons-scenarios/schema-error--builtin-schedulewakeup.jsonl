@@ -1,0 +1,2 @@
+#!lessons-scenario schema-error -- built-in tool schema violation: "<a> and <b> are required when <c>" (ScheduleWakeup); obs 0130 instance, 2026-12-20 — before the regex, this shape reported 0 schema-errors
+{"type": "tool_result", "timestamp": "2026-12-20T12:05:00Z", "sessionId": "scen", "tool": "ScheduleWakeup", "isError": true, "error": "`delaySeconds` and `reason` are required when `stop` is not true."}

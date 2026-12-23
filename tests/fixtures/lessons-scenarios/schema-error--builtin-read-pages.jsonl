@@ -1,0 +1,2 @@
+#!lessons-scenario schema-error -- built-in tool schema violation: "Invalid <param> parameter:" (Read pages=); obs 0130 instance, 2026-12-20 — before the regex, this shape reported 0 schema-errors
+{"type": "tool_result", "timestamp": "2026-12-20T12:00:00Z", "sessionId": "scen", "tool": "Read", "isError": true, "error": "Invalid pages parameter: \"false\". Give one page (\"3\") or one range (\"1-5\"), not a list. To read several pages or ranges, read each one separately. Pages are 1-indexed."}
