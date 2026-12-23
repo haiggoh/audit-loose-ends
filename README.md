@@ -17,7 +17,12 @@ is the recurring end-of-task pass that keeps records honest.
 
 At session start it injects a **model-only** one-line reminder (no user-facing banner). The reminder
 fires the reconciliation when:
-- you signal a wrap-up — "wrap up", "audit", "tidy up", "close out" — or
+- you signal a tidy-up — "audit", "tidy up", "close out" — or
+- you say **"wrap"** / "wrap up" / "let's wrap" or run **`/wrap`** (`/audit-loose-ends:wrap`): the
+  🎬 wrap skill runs the full reconciliation plus harvest-lessons as a **checkpoint**, names unowned
+  work in progress, peers waiting on the session and its own running background work, then asks
+  *is it a wrap?* — it recommends keeping going while any remain and stops nothing unless you say
+  to close out — or
 - the session **created or changed durable records** (memories, project notes, reminders/crons, the
   task list, or a follow-up store — see [Optional integrations](#optional-integrations)).
 

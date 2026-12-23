@@ -66,6 +66,7 @@ COPY_FILES = [
     # instructions (obs 0265: portable bundles have dropped references/ their SKILL.md points at).
     "skills/audit-loose-ends/references/waypoints.md",
     "skills/harvest-lessons/SKILL.md",
+    "skills/wrap/SKILL.md",
     "scripts/audit-scan.py",
     "scripts/memory-index-audit.py",
     "scripts/memory-index-reviewed.txt",
@@ -98,6 +99,10 @@ COMPONENTS = [
      "adaptation_class": "native-unchanged", "evidence_level": "source-inspected",
      "surfaces": {"chat": True, "cowork": True, "code": True},
      "notes": "opt-in sub-skill; same scripts/ references"},
+    {"path": "skills/wrap/SKILL.md", "kind": "skill",
+     "adaptation_class": "native-unchanged", "evidence_level": "source-inspected",
+     "surfaces": {"chat": True, "cowork": True, "code": True},
+     "notes": "the keyword-wrap checkpoint; runs the two skills above, no scripts of its own"},
     {"path": "hooks/hooks.json", "kind": "hooks",
      "adaptation_class": "mechanical", "evidence_level": "source-inspected",
      "surfaces": {"chat": False, "cowork": True, "code": True},

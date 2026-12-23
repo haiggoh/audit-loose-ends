@@ -1151,6 +1151,8 @@ def _followup_store():
 # short prompt — "wrap this line in a div" is the ordinary verb — and an explicit
 # /audit-loose-ends invocation always means audit (user spec: only the keyword harvests by default).
 _WRAP_KEYWORD = re.compile(r"(?:^|[\s,;.!])(?:let'?s\s+)?wrap(?:\s+it)?(?:\s+up)?\s*[.!]*\s*$", re.I)
+# 0.19.0: the wrap skill's own slash forms (/wrap, /audit-loose-ends:wrap) are a keyword wrap too.
+_WRAP_SLASH = re.compile(r"^/(?:audit-loose-ends:)?wrap(?:\s|$)", re.I)
 
 
 def _wrap_mode(prompts, is_self):
@@ -1160,6 +1162,8 @@ def _wrap_mode(prompts, is_self):
     if not prompts:
         return "audit", ""
     p = prompts[-1].strip()
+    if _WRAP_SLASH.match(p):
+        return "keyword-wrap", p[:80]
     if "/audit-loose-ends" in p or len(p) > 80 or not _WRAP_KEYWORD.search(p):
         return "audit", p[:80]
     return "keyword-wrap", p[:80]
@@ -2433,8 +2437,9 @@ def _background_tasks(path):
 
 
 def _verdict_prefill(bg):
-    """("keep open", reasons) when background work is still running or finished-but-unread; else
-    ("close?", []) -- the facts the scanner can see. Open items and Deliver stay judgement."""
+    """("keep going", reasons) when background work is still running or finished-but-unread; else
+    ("it's a wrap?", []) -- the facts the scanner can see. Open items, peers and Deliver stay
+    judgement, and the verdict is a recommendation to the user, never a stand-down order."""
     running = [t for t in bg if t.get("status") == "running"]
     unread = [t for t in bg if t.get("status") != "running" and not t.get("read")]
     why = []
@@ -2442,7 +2447,7 @@ def _verdict_prefill(bg):
         why.append(f"{len(running)} background task(s) without completion notice")
     if unread:
         why.append(f"{len(unread)} finished background result(s) unread")
-    return ("keep open", why) if why else ("close?", [])
+    return ("keep going", why) if why else ("it's a wrap?", [])
 
 
 def _unread_background_results(path):

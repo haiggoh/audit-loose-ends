@@ -5,7 +5,7 @@ description: Opt-in sub-skill that consumes audit-scan.py --lessons output and p
 
 # harvest-lessons — promote lesson candidates to durable rules
 
-**Opt-in, budgeted sub-skill.** Runs when the user explicitly invokes it, answers "yes" to the main `audit-loose-ends` skill's one-line offer: "N lesson candidates found — run harvest-lessons? (~N×1.5K budgeted)" — or automatically on a **keyword wrap** ("wrap", "wrap up", "wrap it up", "let's wrap"), as one of the main skill's wrap-only defaults, under the same stated budget.
+**Opt-in, budgeted sub-skill.** Runs when the user explicitly invokes it, answers "yes" to the main `audit-loose-ends` skill's one-line offer: "N lesson candidates found — run harvest-lessons? (~N×1.5K budgeted)" — or automatically on every **keyword wrap** ("wrap", "wrap up", "wrap it up", "let's wrap", `/wrap`), as a step of the `wrap` skill, under the same stated budget.
 
 **Trigger:** User says "run harvest-lessons" / "harvest lessons" / "yes" to the offer, or invokes directly. A keyword wrap runs it by default — no yes needed.
 
@@ -119,4 +119,4 @@ The main skill (Step 0) runs `audit-scan.py --lessons` and, if N>0, prints one l
 N lesson candidates found (c corrections, r retries, d decisions, s self-corrections) — run harvest-lessons? (~N×1.5K budgeted)
 ```
 
-On any trigger other than a keyword wrap, the main skill never runs harvest-lessons automatically — it only offers. A keyword wrap runs it as a wrap-only default, budget stated.
+On any trigger other than a keyword wrap, the main skill never runs harvest-lessons automatically — it only offers. A keyword wrap (the `wrap` skill) always runs it in full, budget stated.

@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.19.0] — 2026-12-23 — 🎬 wrap is its own skill: a checkpoint that asks, never a stand-down
+
+### Added
+- **`skills/wrap/`** — the keyword wrap is now its own skill, so `/wrap` and
+  `/audit-loose-ends:wrap` work alongside `/audit-loose-ends` and `/harvest-lessons`. It runs the
+  full audit-loose-ends procedure and harvest-lessons on every candidate (unchanged: always, no
+  offer, no cap), then **asks** whether it is a wrap. Film-set framing: lead with
+  `🎬 It's a wrap?`, and a close verdict says `🎬 It's a wrap.` — never ⚡️ (resume-interrupted).
+- **Three disclosures on every wrap**, named even when `none`: unowned work in progress, peers
+  waiting on this session, and the session's own background work still being waited on.
+- **Scanner:** `/wrap` and `/audit-loose-ends:wrap` (with or without trailing words) print
+  `MODE: keyword-wrap`; `/wrapper` does not.
+
+### Changed — a wrap is a checkpoint (user spec 2026-12-23)
+- A wrap stops **no** background task, watcher or subagent, abandons no in-progress task and gives
+  up no queued commitment (release slot, baton) unless the user says in words to close out. While
+  any of the three disclosures is non-empty it recommends **keep going**. This makes the
+  per-user CLAUDE.md carve-out ("wrap is not a stand-down") unnecessary.
+- **SESSION VERDICT (prefill)** wording: `keep open` → `keep going`, `close?` → `it's a wrap?` —
+  a recommendation the user decides on. The audit skill's verdict prose follows.
+- The audit-loose-ends description hands the wrap keywords to the wrap skill; the nudge, the
+  manual-install template and the README say the same.
+
 ## [0.18.0] — 2026-12-22 — the scanner decides the deterministic wrap rules
 
 ### Added — the wrap's deterministic rules are computed by `audit-scan.py` and printed as verdict lines

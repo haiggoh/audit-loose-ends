@@ -171,15 +171,15 @@ if grep -qF 'until the budget is spent' "$HARVEST"; then check 1 "no total cap o
 has "keyword wrap finishes what this session can"   'finish it now'
 # "Should we close out of this session?" gets an explicit verdict.
 has "closing ends with a session verdict"           '**Session verdict**'
-has "the verdict can say keep open, with why"       'keep open'
+has "the verdict can say keep going, with why"      'keep going'
 # Background work in walled parents / peers this session waits on, and how to find them.
 has "still-running covers peer/parent tasks"        'background work a walled parent started'
 # Review 2026-12-22 (Gemini 3.8 Flash): parked/deferred items are never auto-finished, and the
 # verdict and All-clear agree on order -- All-clear only on a close verdict.
 has "auto-finish skips parked/deferred items"       'not parked or deferred by the user'
-has "all-clear requires a close verdict"            'the verdict is **close**'
+has "all-clear requires a close verdict"            'the verdict is **it'"'"'s a wrap**'
 has "walled parents are found via lineage records"  'lineage record'
-has "description summary names wrap up too"         '("wrap", "wrap up", "wrap it up", "let'"'"'s wrap") runs the full close-out'
+has "description hands the wrap keywords to the wrap skill" '("wrap", "wrap up", "wrap it up", "let'"'"'s wrap") belongs to the wrap skill'
 
 # --- 0.18.0: the deterministic wrap rules are computed by the scanner; the prose reads its lines ---
 # Each pointer below replaces a prose rule the scanner now enforces (Task 6 deletion review maps
@@ -190,5 +190,32 @@ has "still-running reads the scanner's line"         'STILL RUNNING'
 has "unread results read the UNREAD line"            'UNREAD BACKGROUND RESULTS'
 has "verdict reads the prefill line"                 'SESSION VERDICT (prefill)'
 grep -qF 'seen by harvest' "$HARVEST"; check $? "harvest reads the scanner's re-detection marks"
+
+# --- 0.19.0 (spec 2026-12-23): wrap is its own skill — a checkpoint that ASKS, never a stand-down ---
+# User: "wrap was not meant as a standdown order"; it is "Is it a wrap already? Or do we need to keep
+# going?". Pinned: the slash mark, the three always-named disclosures, nothing stopped without a
+# close-out, the full harvest on every wrap, and the verdict as a recommendation.
+WRAP="$HERE/../skills/wrap/SKILL.md"
+whas() { grep -qF -- "$2" "$WRAP"; check $? "wrap: $1"; }
+[ -f "$WRAP" ]; check $? "wrap/SKILL.md exists (so /wrap and /audit-loose-ends:wrap resolve)"
+grep -q '^name: wrap$' "$WRAP"; check $? "wrap: skill name is wrap"
+whas "description names the bare keywords"       "let's wrap"
+whas "description names /wrap"                   '/wrap'
+whas "leads with the slate and the question"     '`🎬 It'"'"'s a wrap?`'
+whas "a close verdict says it literally"         '`🎬 It'"'"'s a wrap.`'
+whas "checkpoint, not a stand-down"              'checkpoint, not a stand-down'
+whas "stops no background task"                  'stops **no** background task'
+whas "abandons no queued commitment"             'gives up **no** queued commitment'
+whas "names unowned WIP"                         'Unowned work in progress'
+whas "names peers waiting"                       'Peers waiting on this session'
+whas "names own background work"                 'Own background work being waited on'
+whas "the three are named even when empty"       'with `none` when empty'
+whas "recommends keep going while any remain"    'recommend **keep going**'
+whas "closing out needs the user"                'Explicit close-out'
+whas "harvest runs on every wrap"                'Run **harvest-lessons** on every candidate'
+whas "runs the full audit procedure"             'Run the **audit-loose-ends** procedure in full'
+if grep -qF '⚡' "$WRAP" && ! grep -qF 'never ⚡️' "$WRAP"; then check 1 "wrap: never brands with ⚡️"; else check 0 "wrap: never brands with ⚡️"; fi
+has "audit skill points keyword wraps to the wrap skill" 'belongs to the **wrap** skill'
+has "verdict is a recommendation, never a stand-down"    'never an order to'
 
 if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILURES"; exit 1; fi

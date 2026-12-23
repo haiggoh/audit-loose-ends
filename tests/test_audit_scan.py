@@ -2189,10 +2189,11 @@ _wm = getattr(A, "_wrap_mode", None)
 check(_wm is not None, "_wrap_mode exists")
 if _wm:
     for p in ("wrap", "Wrap.", "wrap up", "wrap it up!", "let's wrap", "ok, wrap",
-              "continue then wrap", "thanks, let's wrap it up", "let\u2019s wrap"):
+              "continue then wrap", "thanks, let's wrap it up", "let\u2019s wrap",
+              "/wrap", "/audit-loose-ends:wrap", "/wrap but keep the watcher"):
         eq(_wm([p], True)[0], "keyword-wrap", f"keyword wrap: {p!r}")
     for p in ("wrap this line in a div", "wrap the function in try/except", "/audit-loose-ends",
-              "audit", "tidy up", "/audit-loose-ends:audit-loose-ends wrap",
+              "audit", "tidy up", "/audit-loose-ends:audit-loose-ends wrap", "/wrapper",
               "x" * 396 + " wrap"):
         eq(_wm([p], True)[0], "audit", f"not a keyword wrap: {p[:40]!r}")
     eq(_wm(["wrap"], False)[0], "unknown", "another session's prompt decides nothing")
@@ -2329,15 +2330,15 @@ _vp = getattr(A, "_verdict_prefill", None)
 check(_vp is not None, "_verdict_prefill exists")
 if _vp:
     v, why = _vp([{"id": "t1", "status": "running", "read": False, "desc": "x"}])
-    check(v == "keep open" and any("without completion notice" in w for w in why), "a running task keeps it open", why)
+    check(v == "keep going" and any("without completion notice" in w for w in why), "a running task -> keep going", why)
     v, why = _vp([{"id": "t2", "status": "completed", "read": False, "desc": "x"}])
-    check(v == "keep open" and any("unread" in w for w in why), "an unread result keeps it open", why)
-    eq(_vp([{"id": "t3", "status": "completed", "read": True, "desc": "x"}]), ("close?", []),
-       "nothing running or unread -> close? (judgement still owed)")
+    check(v == "keep going" and any("unread" in w for w in why), "an unread result -> keep going", why)
+    eq(_vp([{"id": "t3", "status": "completed", "read": True, "desc": "x"}]), ("it's a wrap?", []),
+       "nothing running or unread -> it's a wrap? (a question; judgement still owed)")
 _vd = run_audit([_write(os.path.join(tempfile.mkdtemp(), "v.jsonl"), _bg_launch("uV", "tV", "still going"))]).stdout
-check("SESSION VERDICT (prefill): keep open" in _vd, "the digest prints the keep-open prefill", _vd[-500:])
+check("SESSION VERDICT (prefill): keep going" in _vd, "the digest prints the keep-going prefill", _vd[-500:])
 _vc = run_audit([_write(os.path.join(tempfile.mkdtemp(), "c.jsonl"), [_h_prompt("hi")])]).stdout
-check("SESSION VERDICT (prefill): close?" in _vc, "the digest prints the close? prefill", _vc[-500:])
+check("SESSION VERDICT (prefill): it's a wrap?" in _vc, "the digest prints the it's-a-wrap? prefill", _vc[-500:])
 
 # --- locale pin (found 2026-12-22): `ps -o lstart=` obeys LC_TIME; a de_DE shell makes it print
 # "Di. 22 Dez. ..." which a C-locale strptime rejects, so _proc_alive rejected every live peer.

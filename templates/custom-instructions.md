@@ -14,6 +14,9 @@ completion record (keep) from a stale pending flag on finished work (fix). Mark 
 (close the follow-up store's item with its evidence), capture genuinely-open follow-ups, and confirm
 touched repos are committed/clean. A wrap keyword ("wrap", "wrap up", "wrap it up", "let's wrap")
 runs the full close-out without asking: every lesson candidate harvested, small open items
-finished and the rest recorded durably, state delivered to concurrent peers and walled parents, and
-a closing verdict on whether this session can close — acted on, not just asked. NOT length-based — trigger on
+finished and the rest recorded durably, state delivered to concurrent peers and walled parents. A
+wrap is a checkpoint, not a stand-down: name any unowned work in progress, any peer waiting on this
+session and any of my own background work still running, then ask whether it is a wrap — recommend
+keeping going while any remain, and stop no background task or queued commitment unless I say to
+close out. NOT length-based — trigger on
 durable-state change, not on effort; skip read-only/exploratory turns.

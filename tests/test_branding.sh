@@ -23,4 +23,8 @@ for f in "$ROOT/skills/audit-loose-ends/SKILL.md" "$ROOT/skills/harvest-lessons/
   check $? "$(basename "$(dirname "$f")")/SKILL.md carries '## Branding (✍️)'"
 done
 
+# 0.19.0: the wrap skill carries the film slate, never ⚡️ (resume-interrupted's mark)
+/usr/bin/grep -q '^## Branding (🎬)$' "$ROOT/skills/wrap/SKILL.md"
+check $? "wrap/SKILL.md carries '## Branding (🎬)'"
+
 [ "$fail" = 0 ] && echo "ALL PASS" || { echo "FAILURES"; exit 1; }

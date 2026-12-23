@@ -1,6 +1,6 @@
 ---
 name: audit-loose-ends
-description: Use to reconcile durable records at the end of a task or session so nothing is left stale — invoke when the user signals a wrap-up ("wrap", "wrap up", "wrap it up", "let's wrap", "audit", "tidy up", "close out"), or whenever a session has created or changed durable records (memories, project notes, reminders/crons, the task list, or a follow-up store) and you're about to stop. Scans those surfaces for anything redundant, orphaned, or falsely still-flagged as to-do when it's actually done, and fixes it. A wrap keyword ("wrap", "wrap up", "wrap it up", "let's wrap") runs the full close-out — lessons harvested by default, state delivered to peers and walled parents, follow-ups recorded durably.
+description: Use to reconcile durable records at the end of a task or session so nothing is left stale — invoke when the user signals a tidy-up ("audit", "tidy up", "close out"), or whenever a session has created or changed durable records (memories, project notes, reminders/crons, the task list, or a follow-up store) and you're about to stop. Scans those surfaces for anything redundant, orphaned, or falsely still-flagged as to-do when it's actually done, and fixes it. A wrap keyword ("wrap", "wrap up", "wrap it up", "let's wrap") belongs to the wrap skill, which runs this procedure as a checkpoint — lessons harvested, state delivered, then it asks whether it is a wrap.
 ---
 
 # audit — reconcile durable records so nothing goes stale
@@ -20,12 +20,11 @@ calls open?"*
 ## Two modes: keyword wrap vs explicit audit
 
 The scanner's **MODE line** decides the mode — `MODE: keyword-wrap` (the last prompt is a standalone
-closing signal), `MODE: audit` (anything else), or `unknown` (the scan is of another session; decide
-nothing from its prompts). A **keyword wrap** is the FULL close-out: this procedure plus three
-wrap-only defaults — run harvest-lessons on every candidate, cost stated (Step 0), record each Open
-and Next-session item durably in its home now (Closing report), deliver state to peers and walled
-parents (Deliver). Any other trigger (a bare `/audit-loose-ends`, "audit", "tidy up", "close out",
-records changed) keeps the conservative defaults: offer, propose, leave the user as the messenger.
+wrap keyword or `/wrap`), `MODE: audit` (anything else), or `unknown` (the scan is of another
+session; decide nothing from its prompts). A **keyword wrap** belongs to the **wrap** skill — load
+it: this procedure with its wrap-only defaults, as a checkpoint that stops nothing unless the user
+says to close out. Any other trigger keeps the conservative defaults: offer, propose, leave the
+user as the messenger.
 A "walled" session is one parked behind a budget or rate wall, still holding unfinished state. A
 declined item is still written nowhere — default means act unasked, never against a stated no.
 
@@ -156,7 +155,8 @@ an empty block.
    background tasks without a completion notice, and finished results never read — read those first.
    The scanner cannot see watchers, servers or subagents this session started — check those yourself —
    nor background work a walled parent started, or work a peer runs, that this session's work waits
-   on. Verdict each: **worth waiting** (why, ~how long) or **safe to close** (how).
+   on. Verdict each: **worth waiting** (why, ~how long) or **safe to close** (how) — stopping it
+   is the user's call, never a side effect of the audit.
 4. **Next session** — only NEW suggestions, a natural continuation of this work;
    never generic backlog. A step already agreed or deferred belongs in Open, never here.
    **Record each one** at a keyword wrap — an item in the store Step 0 named, otherwise a `project`
@@ -167,14 +167,15 @@ an empty block.
    a bare `rm` (memory: report-is-not-a-fix).
 
 **Session verdict** — after the blocks, read the scanner's **SESSION VERDICT (prefill)** line: it
-prefills **keep open** from background state (running or unread work) or **close?** when it sees
-neither; confirm or override — a **close** verdict still requires every open item handled elsewhere
-or recorded, knowledge saved or delivered, nothing worth waiting on, and **keep open** states its
-why (it still drives a lineage, holds a watcher worth waiting on, or owns an unrecorded item).
+prefills **keep going** from background state (running or unread work) or **it's a wrap?** when it
+sees neither; confirm or override. It is a recommendation the user decides on, never an order to
+stand down. **It's a wrap** still requires every open item handled elsewhere or recorded, knowledge
+saved or delivered, no peer waiting on this session, nothing worth waiting on; **keep going** states
+its why (a peer waits on it, it drives a lineage, holds a watcher or queue slot, owns unrecorded WIP).
 
-**All-clear** only when the work is finished, blocks 1–3 are empty and the verdict is **close**:
+**All-clear** only when the work is finished, blocks 1–3 are empty and the verdict is **it's a wrap**:
 one line of receipts (tests, repos clean, store reconciled, secrets clean), an optional next-session line (new suggestions only), the verdict line,
-then exactly `No loose ends remain open from this session.` or `All loose ends tied.` and a friendly sendoff. On **keep open**, end with
+then exactly `No loose ends remain open from this session.` or `All loose ends tied.` and a friendly sendoff. On **keep going**, end with
 the verdict and its reason instead. For the time of day, read the clock — never guess.
 
 **Style, whole wrap:** concise and precise. Borrow from Simplified Technical English — short active
@@ -184,7 +185,8 @@ fact once. Record anything the user adds here.
 ## Branding (✍️)
 
 Lead the first substantive reply after `/audit-loose-ends` (or `/harvest-lessons`) with
-"✍️ audit-loose-ends:" so the user can see which plugin just became active.
+"✍️ audit-loose-ends:" so the user can see which plugin just became active. A wrap leads with the
+wrap skill's 🎬 instead — never ⚡️, which resume-interrupted owns.
 
 Incident history and measured anecdotes live in `docs/skill-history.md` — the skill body stays
 lean; read that file when a rule's rationale matters.
