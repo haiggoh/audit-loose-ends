@@ -1,6 +1,6 @@
 {
   "name": "audit-loose-ends",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "✍️ Reconciles your durable records at the end of a task or session — memories, project notes, reminders, task lists and a follow-up store, when one is installed — so finished work is never left flagged as to-do and nothing redundant or orphaned stays behind. A transcript scanner audits long sessions cheaply, a check confirms git hygiene and test results, and a secret scanner sweeps touched files. 🎬 A wrap (“wrap”, “let's wrap”, /wrap) is a checkpoint that asks “is it a wrap?”: full reconciliation and lessons harvested, state delivered to peers, follow-ups recorded — and nothing still running or owed to a peer is stopped unless you say to close out.",
   "author": {
     "name": "Heiko Brantsch"

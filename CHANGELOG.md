@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.19.1] — 2026-12-24 — the schema-error self-test guards each built-in shape on its own
+
+### Fixed — the schema-error self-test guards each built-in shape on its own
+
+- The 0.17.4 fixture `schema-error--builtin-tool.jsonl` held BOTH harness shapes (Read
+  "Invalid pages parameter:" and ScheduleWakeup "… are required when") in one scenario. A
+  scenario passes when any one record fires, so `--self-test` stayed green when either regex
+  alternative broke on its own — only losing both turned it red (review 2026-12-22, mutation-
+  verified). Split into `schema-error--builtin-read-pages.jsonl` and
+  `schema-error--builtin-schedulewakeup.jsonl`: breaking either alternative now fails
+  `--self-test` with a miss naming exactly that file.
+- Test fixtures only; no scanner or skill change.
+
+Receipts: `--self-test` 46 fired across 7 classes; each single-alternative mutation RED on its own
+scenario; full suite green; portable/ rebuilt. Split by session aa725c3a (aa07770).
+
 ## [0.19.0] — 2026-12-23 — 🎬 wrap is its own skill: a checkpoint that asks, never a stand-down
 
 ### Added
